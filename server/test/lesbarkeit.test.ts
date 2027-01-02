@@ -10,8 +10,8 @@ import { test } from "node:test";
 import ts from "typescript";
 import { dateien } from "../doku/erzeuge.js";
 
-const LANGE_ZEILEN = 449; // über 120 Zeichen, meist ein langer Text
-const LANGE_FUNKTIONEN = 97; // über 200 Zeilen
+const LANGE_ZEILEN = 447; // über 120 Zeichen, meist ein langer Text
+const LANGE_FUNKTIONEN = 95; // über 200 Zeilen
 
 const UNGENAUE_TYPEN = 470; // `any`, es schaltet die Typprüfung ab
 const KURZE_NAMEN = 0; // ein oder zwei Zeichen in Blöcken über 10 Zeilen
@@ -27,14 +27,14 @@ const alle = [...dateien("server/src"), ...dateien("web/src")].filter(
 );
 const lies = (f: string) => readFileSync(path.join(WURZEL, f), "utf8");
 
-function langeFunktionen(datei: string): string[] {
+function langeFunktionen(datei: string, grenze: number): string[] {
   const quelle = ts.createSourceFile(datei, lies(datei), ts.ScriptTarget.Latest, true);
   const zeile = (pos: number) => quelle.getLineAndCharacterOfPosition(pos).line;
   const gefunden: string[] = [];
   const suche = (n: ts.Node) => {
     if (ts.isFunctionLike(n)) {
       const laenge = zeile(n.end) - zeile(n.getStart()) + 1;
-      if (laenge > 200) gefunden.push(`${datei}:${zeile(n.getStart()) + 1} (${laenge} Zeilen)`);
+      if (laenge > grenze) gefunden.push(`${datei}:${zeile(n.getStart()) + 1} (${laenge} Zeilen)`);
     }
     ts.forEachChild(n, suche);
   };
@@ -90,8 +90,15 @@ test("Keine neuen Zeilen über 120 Zeichen", () => {
 });
 
 test("Keine neuen Funktionen über 200 Zeilen", () => {
-  const lang = alle.flatMap(langeFunktionen);
+  const lang = alle.flatMap((f) => langeFunktionen(f, 200));
   assert.ok(lang.length <= LANGE_FUNKTIONEN, `${lang.length} statt höchstens ${LANGE_FUNKTIONEN}:\n${lang.join("\n")}`);
+});
+
+test("Keine Funktion über 400 Zeilen", () => {
+  assert.deepEqual(
+    alle.flatMap((f) => langeFunktionen(f, 400)),
+    [],
+  );
 });
 
 test("Kein neues any", () => {

@@ -154,6 +154,370 @@ function Verlauf({ stoss }: { stoss: unknown }) {
   );
 }
 
+// Karte „Wer bekommt was?“: die Personen und was sie eingerichtet haben.
+function WerBekommtWas({ personen }: { personen: Person[] }) {
+  return (
+    <Karte
+      titel="Wer bekommt was?"
+      info={<p>Topic und Auswahl stehen im Profil jeder Person. „Einstellen“ führt dorthin.</p>}
+    >
+      {personen.length === 0 && (
+        <>
+          <p>Zurzeit läuft FLUX ohne Anmeldung. Mit eigenen Nutzern wählt jeder selbst, worüber er informiert wird.</p>
+          <a className="ui-btn" href="#/zugriff">
+            Nutzer einrichten
+          </a>
+        </>
+      )}
+      {personen.map((person) => (
+        <div key={person.id} className="ui-wahlzeile">
+          <div>
+            <b>{person.name}</b>
+            <div className="ui-neben">
+              {!person.eingerichtet
+                ? "noch kein Handy eingerichtet"
+                : !person.an
+                  ? "Empfang ausgeschaltet"
+                  : person.meldungen
+                    ? `${person.meldungen} ${person.meldungen === 1 ? "Meldung" : "Meldungen"} gewählt`
+                    : "keine Meldung gewählt"}
+            </div>
+          </div>
+          <button type="button" className="ui-btn" onClick={() => oeffneProfil(person.ich ? "" : person.id)}>
+            Einstellen
+          </button>
+        </div>
+      ))}
+    </Karte>
+  );
+}
+
+// Karte „Kanäle“: Meldungen zu Themen zusammenfassen.
+function Kanaele({
+  setNeu,
+  ang,
+  angaben,
+  themen,
+  neu,
+  wege,
+}: {
+  setNeu: React.Dispatch<React.SetStateAction<string>>;
+  ang: (p: Partial<Angaben>) => void;
+  angaben: Angaben;
+  themen: Thema[];
+  neu: string;
+  wege: Wege;
+}) {
+  return (
+    <Karte
+      titel="Kanäle"
+      info={
+        <>
+          <p>
+            Ein Kanal fasst Meldungen zu einem Thema zusammen. Wer ihn einschaltet, bekommt auch Meldungen, die später
+            dazukommen, zum Beispiel von einer neuen Regel.
+          </p>
+          <p>
+            Du kannst Kanäle umbenennen, eigene anlegen und Meldungen verschieben. „Nur für Verwalter“ blendet einen
+            Kanal für alle anderen aus.
+          </p>
+        </>
+      }
+      rechts={
+        <button
+          type="button"
+          className="ui-btn"
+          onClick={() => {
+            const id = `eigen_${Date.now().toString(36)}`;
+            setNeu(id);
+            ang({ eigene: [...angaben.eigene, { id, name: "Neuer Kanal" }] });
+          }}
+        >
+          Neuer Kanal
+        </button>
+      }
+    >
+      {themen
+        .filter((k) => k.eigen || k.meldungen.length)
+        .map((thema) => (
+          <Klappzeile
+            key={thema.id}
+            auf={thema.id === neu && "hin"}
+            name={thema.name}
+            neben={`${thema.meldungen.length} ${thema.meldungen.length === 1 ? "Meldung" : "Meldungen"}${thema.nurVerwalter ? ", nur für Verwalter" : ""}`}
+          >
+            <Formular>
+              <TextFeld
+                label="Name"
+                wert={thema.name}
+                onChange={(name) =>
+                  thema.eigen
+                    ? ang({ eigene: angaben.eigene.map((x) => (x.id === thema.id ? { ...x, name } : x)) })
+                    : ang({ namen: { ...angaben.namen, [thema.id]: name } })
+                }
+              />
+            </Formular>
+            <Haken
+              aktiv={thema.nurVerwalter}
+              label="Nur für Verwalter"
+              onChange={(an) =>
+                ang({
+                  nurVerwalter: an
+                    ? [...angaben.nurVerwalter, thema.id]
+                    : angaben.nurVerwalter.filter((x) => x !== thema.id),
+                })
+              }
+            />
+            {thema.meldungen.map((art) => (
+              <div key={art.id} className="ui-wahlzeile">
+                <div className="ui-schritt-text">
+                  {art.label}
+                  <div className="ui-neben">
+                    {art.wer.length
+                      ? `an ${art.wer.join(", ")}`
+                      : (wege[art.id] ?? []).length
+                        ? "an weitere Empfänger"
+                        : "niemand gewählt"}
+                  </div>
+                </div>
+                <select
+                  className="ui-auswahl"
+                  aria-label={`Kanal für ${art.label}`}
+                  value={thema.id}
+                  onChange={(e) => ang({ wohin: { ...angaben.wohin, [art.id]: e.target.value } })}
+                >
+                  {themen.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ))}
+            {thema.eigen && !thema.meldungen.length && (
+              <p className="ui-neben">
+                Noch leer. Öffne einen anderen Kanal und wähle bei einer Meldung diesen hier aus.
+              </p>
+            )}
+            {thema.eigen && (
+              <button
+                type="button"
+                className="ui-btn gefahr ui-abstand"
+                onClick={() =>
+                  ang({
+                    eigene: angaben.eigene.filter((x) => x.id !== thema.id),
+                    nurVerwalter: angaben.nurVerwalter.filter((x) => x !== thema.id),
+                    wohin: Object.fromEntries(Object.entries(angaben.wohin).filter(([, v]) => v !== thema.id)),
+                  })
+                }
+              >
+                Kanal löschen
+              </button>
+            )}
+          </Klappzeile>
+        ))}
+    </Karte>
+  );
+}
+
+// Karte „Weitere Empfänger“: Geräte und Topics, die keiner Person gehören.
+function WeitereEmpfaenger({
+  personen,
+  setNeu,
+  bearbeite,
+  empfaenger,
+  stand,
+  themen,
+  wege,
+  neu,
+  setze,
+  entwurf,
+  busy,
+  ordneZu,
+  teste,
+  setMeldung,
+  loeschen,
+}: {
+  personen: Person[];
+  setNeu: React.Dispatch<React.SetStateAction<string>>;
+  bearbeite: (p: Partial<Stand>) => void;
+  empfaenger: Empfaenger[];
+  stand: Stand;
+  themen: Thema[];
+  wege: Wege;
+  neu: string;
+  setze: (id: string, p: Partial<Empfaenger>) => void;
+  entwurf: Stand | null;
+  busy: boolean;
+  ordneZu: (empfaenger: Empfaenger, nutzer: string, trotzdem?: boolean) => Promise<void>;
+  teste: (empfaenger: Empfaenger) => Promise<void>;
+  setMeldung: React.Dispatch<React.SetStateAction<Rueckmeldung | null>>;
+  loeschen: (k: Empfaenger) => void;
+}) {
+  return (
+    <Karte
+      titel={personen.length ? "Weitere Empfänger" : "Empfänger"}
+      info={
+        <>
+          <p>
+            {personen.length
+              ? "Für Geräte, die keiner Person gehören, zum Beispiel ein Tablet im Flur. Bis v827 standen hier alle Empfänger als „Kanäle“."
+              : "Jeder Empfänger hat ein eigenes Topic in der App „ntfy“."}
+          </p>
+          {personen.length > 0 && (
+            <p>
+              Gehört ein Empfänger zu einer Person, ordne ihn ihr zu. Topic und Auswahl ziehen dann in ihr Profil um, am
+              Handy ändert sich nichts.
+            </p>
+          )}
+        </>
+      }
+      rechts={
+        <button
+          type="button"
+          className="ui-btn"
+          onClick={() => {
+            const id = `ch_${Date.now()}`;
+            setNeu(id);
+            bearbeite({
+              empfaenger: [
+                ...empfaenger,
+                { id, name: "Neuer Empfänger", server: "https://ntfy.sh", topic: "", priority: 3, enabled: true },
+              ],
+            });
+          }}
+        >
+          Neuer Empfänger
+        </button>
+      }
+    >
+      {empfaenger.length === 0 && (
+        <div className="ui-leer">{personen.length ? "Keine weiteren Empfänger." : "Noch kein Empfänger angelegt."}</div>
+      )}
+      {empfaenger.map((empfaenger) => {
+        const alt = stand.empfaenger.find((x) => x.id === empfaenger.id);
+        const gleich = !!alt && JSON.stringify(alt) === JSON.stringify(empfaenger);
+        const vorschlag = personen.find((p) => p.name.trim().toLowerCase() === empfaenger.name.trim().toLowerCase());
+        const wahl: WahlKanal[] = themen
+          .filter((t) => t.meldungen.length)
+          .map((t) => ({
+            id: t.id,
+            name: t.name,
+            an: false,
+            meldungen: t.meldungen.map((x) => ({
+              id: x.id,
+              label: x.label,
+              an: (wege[x.id] ?? []).includes(empfaenger.id),
+            })),
+          }));
+
+        const eingeschaltet = wahl.reduce((s, t) => s + t.meldungen.filter((x) => x.an).length, 0);
+        return (
+          <Klappzeile
+            key={empfaenger.id}
+            auf={empfaenger.id === neu && "hin"}
+            ruht={!empfaenger.enabled}
+            name={empfaenger.name || "ohne Namen"}
+            neben={
+              !empfaenger.topic
+                ? "Topic fehlt, es wird nichts gesendet"
+                : `${eingeschaltet} ${eingeschaltet === 1 ? "Meldung" : "Meldungen"}${empfaenger.enabled ? "" : ", ausgeschaltet"}${vorschlag ? `, gehört das zu ${vorschlag.name}?` : ""}`
+            }
+            rechts={
+              <Schalter
+                aktiv={empfaenger.enabled}
+                label={`Empfänger ${empfaenger.name} aktiv`}
+                onChange={(enabled) => setze(empfaenger.id, { enabled })}
+              />
+            }
+          >
+            {personen.length > 0 && gleich && !entwurf && (
+              <Hinweisbox>
+                Gehört dieser Empfänger zu einer Person?
+                <span className="ui-reihe ui-abstand">
+                  {[...personen]
+                    .sort((a, b) => Number(b === vorschlag) - Number(a === vorschlag))
+                    .map((person) => (
+                      <button
+                        key={person.id}
+                        type="button"
+                        className={`ui-btn${person === vorschlag ? " haupt" : ""}`}
+                        disabled={busy}
+                        onClick={() => void ordneZu(empfaenger, person.id)}
+                      >
+                        {person.name} zuordnen
+                      </button>
+                    ))}
+                </span>
+              </Hinweisbox>
+            )}
+            <div className="ui-abstand" />
+            <Formular>
+              <TextFeld label="Name" wert={empfaenger.name} onChange={(name) => setze(empfaenger.id, { name })} />
+              <WahlFeld
+                label="Priorität"
+                wert={empfaenger.priority}
+                optionen={PRIO}
+                onChange={(priority) => setze(empfaenger.id, { priority })}
+              />
+              <GeheimFeld
+                label="Topic"
+                wert={empfaenger.topic}
+                platzhalter="flux-haus-7k3m9x"
+                hinweis="schwer zu erraten wählen: Wer das Topic kennt, kann mitlesen"
+                onChange={(topic) => setze(empfaenger.id, { topic })}
+              />
+              <TextFeld
+                label="Server"
+                wert={empfaenger.server}
+                platzhalter="https://ntfy.sh"
+                onChange={(server) => setze(empfaenger.id, { server })}
+              />
+            </Formular>
+            <div className="ui-zwischen">Meldungen</div>
+            <MeldungsWahl
+              kanaele={wahl}
+              onChange={(l) => {
+                const w = ohne(wege, empfaenger.id);
+                for (const t of l) for (const x of t.meldungen) if (x.an) w[x.id] = [...(w[x.id] ?? []), empfaenger.id];
+                bearbeite({ wege: w });
+              }}
+            />
+            <div className="ui-reihe" style={{ marginTop: 10 }}>
+              <button
+                type="button"
+                className="ui-btn"
+                disabled={busy || !gleich || !empfaenger.topic}
+                onClick={() => teste(empfaenger)}
+              >
+                Testnachricht senden
+              </button>
+              {empfaenger.topic && navigator.clipboard && (
+                <button
+                  type="button"
+                  className="ui-btn"
+                  onClick={() =>
+                    navigator.clipboard.writeText(adresse(empfaenger)).then(
+                      () => setMeldung({ ok: true, text: "Adresse zum Abonnieren kopiert." }),
+                      () => setMeldung({ ok: false, text: "Kopieren ist hier gesperrt." }),
+                    )
+                  }
+                >
+                  Adresse kopieren
+                </button>
+              )}
+              <button type="button" className="ui-btn gefahr" onClick={() => loeschen(empfaenger)}>
+                Empfänger löschen
+              </button>
+              {!gleich && <span className="ui-neben">erst speichern, dann testen</span>}
+            </div>
+          </Klappzeile>
+        );
+      })}
+    </Karte>
+  );
+}
+
 export function BenachrichtigungenPage() {
   const [stand, setStand] = useState<Stand | null>(null);
   const [entwurf, setEntwurf] = useState<Stand | null>(null);
@@ -328,313 +692,27 @@ export function BenachrichtigungenPage() {
 
   return (
     <Seite titel="Benachrichtigungen" info={kopf}>
-      <Karte
-        titel="Wer bekommt was?"
-        info={<p>Topic und Auswahl stehen im Profil jeder Person. „Einstellen“ führt dorthin.</p>}
-      >
-        {personen.length === 0 && (
-          <>
-            <p>
-              Zurzeit läuft FLUX ohne Anmeldung. Mit eigenen Nutzern wählt jeder selbst, worüber er informiert wird.
-            </p>
-            <a className="ui-btn" href="#/zugriff">
-              Nutzer einrichten
-            </a>
-          </>
-        )}
-        {personen.map((person) => (
-          <div key={person.id} className="ui-wahlzeile">
-            <div>
-              <b>{person.name}</b>
-              <div className="ui-neben">
-                {!person.eingerichtet
-                  ? "noch kein Handy eingerichtet"
-                  : !person.an
-                    ? "Empfang ausgeschaltet"
-                    : person.meldungen
-                      ? `${person.meldungen} ${person.meldungen === 1 ? "Meldung" : "Meldungen"} gewählt`
-                      : "keine Meldung gewählt"}
-              </div>
-            </div>
-            <button type="button" className="ui-btn" onClick={() => oeffneProfil(person.ich ? "" : person.id)}>
-              Einstellen
-            </button>
-          </div>
-        ))}
-      </Karte>
+      <WerBekommtWas personen={personen} />
 
-      <Karte
-        titel="Kanäle"
-        info={
-          <>
-            <p>
-              Ein Kanal fasst Meldungen zu einem Thema zusammen. Wer ihn einschaltet, bekommt auch Meldungen, die später
-              dazukommen, zum Beispiel von einer neuen Regel.
-            </p>
-            <p>
-              Du kannst Kanäle umbenennen, eigene anlegen und Meldungen verschieben. „Nur für Verwalter“ blendet einen
-              Kanal für alle anderen aus.
-            </p>
-          </>
-        }
-        rechts={
-          <button
-            type="button"
-            className="ui-btn"
-            onClick={() => {
-              const id = `eigen_${Date.now().toString(36)}`;
-              setNeu(id);
-              ang({ eigene: [...angaben.eigene, { id, name: "Neuer Kanal" }] });
-            }}
-          >
-            Neuer Kanal
-          </button>
-        }
-      >
-        {themen
-          .filter((k) => k.eigen || k.meldungen.length)
-          .map((thema) => (
-            <Klappzeile
-              key={thema.id}
-              auf={thema.id === neu && "hin"}
-              name={thema.name}
-              neben={`${thema.meldungen.length} ${thema.meldungen.length === 1 ? "Meldung" : "Meldungen"}${thema.nurVerwalter ? ", nur für Verwalter" : ""}`}
-            >
-              <Formular>
-                <TextFeld
-                  label="Name"
-                  wert={thema.name}
-                  onChange={(name) =>
-                    thema.eigen
-                      ? ang({ eigene: angaben.eigene.map((x) => (x.id === thema.id ? { ...x, name } : x)) })
-                      : ang({ namen: { ...angaben.namen, [thema.id]: name } })
-                  }
-                />
-              </Formular>
-              <Haken
-                aktiv={thema.nurVerwalter}
-                label="Nur für Verwalter"
-                onChange={(an) =>
-                  ang({
-                    nurVerwalter: an
-                      ? [...angaben.nurVerwalter, thema.id]
-                      : angaben.nurVerwalter.filter((x) => x !== thema.id),
-                  })
-                }
-              />
-              {thema.meldungen.map((art) => (
-                <div key={art.id} className="ui-wahlzeile">
-                  <div className="ui-schritt-text">
-                    {art.label}
-                    <div className="ui-neben">
-                      {art.wer.length
-                        ? `an ${art.wer.join(", ")}`
-                        : (wege[art.id] ?? []).length
-                          ? "an weitere Empfänger"
-                          : "niemand gewählt"}
-                    </div>
-                  </div>
-                  <select
-                    className="ui-auswahl"
-                    aria-label={`Kanal für ${art.label}`}
-                    value={thema.id}
-                    onChange={(e) => ang({ wohin: { ...angaben.wohin, [art.id]: e.target.value } })}
-                  >
-                    {themen.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              ))}
-              {thema.eigen && !thema.meldungen.length && (
-                <p className="ui-neben">
-                  Noch leer. Öffne einen anderen Kanal und wähle bei einer Meldung diesen hier aus.
-                </p>
-              )}
-              {thema.eigen && (
-                <button
-                  type="button"
-                  className="ui-btn gefahr ui-abstand"
-                  onClick={() =>
-                    ang({
-                      eigene: angaben.eigene.filter((x) => x.id !== thema.id),
-                      nurVerwalter: angaben.nurVerwalter.filter((x) => x !== thema.id),
-                      wohin: Object.fromEntries(Object.entries(angaben.wohin).filter(([, v]) => v !== thema.id)),
-                    })
-                  }
-                >
-                  Kanal löschen
-                </button>
-              )}
-            </Klappzeile>
-          ))}
-      </Karte>
+      <Kanaele setNeu={setNeu} ang={ang} angaben={angaben} themen={themen} neu={neu} wege={wege} />
 
-      <Karte
-        titel={personen.length ? "Weitere Empfänger" : "Empfänger"}
-        info={
-          <>
-            <p>
-              {personen.length
-                ? "Für Geräte, die keiner Person gehören, zum Beispiel ein Tablet im Flur. Bis v827 standen hier alle Empfänger als „Kanäle“."
-                : "Jeder Empfänger hat ein eigenes Topic in der App „ntfy“."}
-            </p>
-            {personen.length > 0 && (
-              <p>
-                Gehört ein Empfänger zu einer Person, ordne ihn ihr zu. Topic und Auswahl ziehen dann in ihr Profil um,
-                am Handy ändert sich nichts.
-              </p>
-            )}
-          </>
-        }
-        rechts={
-          <button
-            type="button"
-            className="ui-btn"
-            onClick={() => {
-              const id = `ch_${Date.now()}`;
-              setNeu(id);
-              bearbeite({
-                empfaenger: [
-                  ...empfaenger,
-                  { id, name: "Neuer Empfänger", server: "https://ntfy.sh", topic: "", priority: 3, enabled: true },
-                ],
-              });
-            }}
-          >
-            Neuer Empfänger
-          </button>
-        }
-      >
-        {empfaenger.length === 0 && (
-          <div className="ui-leer">
-            {personen.length ? "Keine weiteren Empfänger." : "Noch kein Empfänger angelegt."}
-          </div>
-        )}
-        {empfaenger.map((empfaenger) => {
-          const alt = stand.empfaenger.find((x) => x.id === empfaenger.id);
-          const gleich = !!alt && JSON.stringify(alt) === JSON.stringify(empfaenger);
-          const vorschlag = personen.find((p) => p.name.trim().toLowerCase() === empfaenger.name.trim().toLowerCase());
-          const wahl: WahlKanal[] = themen
-            .filter((t) => t.meldungen.length)
-            .map((t) => ({
-              id: t.id,
-              name: t.name,
-              an: false,
-              meldungen: t.meldungen.map((x) => ({
-                id: x.id,
-                label: x.label,
-                an: (wege[x.id] ?? []).includes(empfaenger.id),
-              })),
-            }));
-
-          const eingeschaltet = wahl.reduce((s, t) => s + t.meldungen.filter((x) => x.an).length, 0);
-          return (
-            <Klappzeile
-              key={empfaenger.id}
-              auf={empfaenger.id === neu && "hin"}
-              ruht={!empfaenger.enabled}
-              name={empfaenger.name || "ohne Namen"}
-              neben={
-                !empfaenger.topic
-                  ? "Topic fehlt, es wird nichts gesendet"
-                  : `${eingeschaltet} ${eingeschaltet === 1 ? "Meldung" : "Meldungen"}${empfaenger.enabled ? "" : ", ausgeschaltet"}${vorschlag ? `, gehört das zu ${vorschlag.name}?` : ""}`
-              }
-              rechts={
-                <Schalter
-                  aktiv={empfaenger.enabled}
-                  label={`Empfänger ${empfaenger.name} aktiv`}
-                  onChange={(enabled) => setze(empfaenger.id, { enabled })}
-                />
-              }
-            >
-              {personen.length > 0 && gleich && !entwurf && (
-                <Hinweisbox>
-                  Gehört dieser Empfänger zu einer Person?
-                  <span className="ui-reihe ui-abstand">
-                    {[...personen]
-                      .sort((a, b) => Number(b === vorschlag) - Number(a === vorschlag))
-                      .map((person) => (
-                        <button
-                          key={person.id}
-                          type="button"
-                          className={`ui-btn${person === vorschlag ? " haupt" : ""}`}
-                          disabled={busy}
-                          onClick={() => void ordneZu(empfaenger, person.id)}
-                        >
-                          {person.name} zuordnen
-                        </button>
-                      ))}
-                  </span>
-                </Hinweisbox>
-              )}
-              <div className="ui-abstand" />
-              <Formular>
-                <TextFeld label="Name" wert={empfaenger.name} onChange={(name) => setze(empfaenger.id, { name })} />
-                <WahlFeld
-                  label="Priorität"
-                  wert={empfaenger.priority}
-                  optionen={PRIO}
-                  onChange={(priority) => setze(empfaenger.id, { priority })}
-                />
-                <GeheimFeld
-                  label="Topic"
-                  wert={empfaenger.topic}
-                  platzhalter="flux-haus-7k3m9x"
-                  hinweis="schwer zu erraten wählen: Wer das Topic kennt, kann mitlesen"
-                  onChange={(topic) => setze(empfaenger.id, { topic })}
-                />
-                <TextFeld
-                  label="Server"
-                  wert={empfaenger.server}
-                  platzhalter="https://ntfy.sh"
-                  onChange={(server) => setze(empfaenger.id, { server })}
-                />
-              </Formular>
-              <div className="ui-zwischen">Meldungen</div>
-              <MeldungsWahl
-                kanaele={wahl}
-                onChange={(l) => {
-                  const w = ohne(wege, empfaenger.id);
-                  for (const t of l)
-                    for (const x of t.meldungen) if (x.an) w[x.id] = [...(w[x.id] ?? []), empfaenger.id];
-                  bearbeite({ wege: w });
-                }}
-              />
-              <div className="ui-reihe" style={{ marginTop: 10 }}>
-                <button
-                  type="button"
-                  className="ui-btn"
-                  disabled={busy || !gleich || !empfaenger.topic}
-                  onClick={() => teste(empfaenger)}
-                >
-                  Testnachricht senden
-                </button>
-                {empfaenger.topic && navigator.clipboard && (
-                  <button
-                    type="button"
-                    className="ui-btn"
-                    onClick={() =>
-                      navigator.clipboard.writeText(adresse(empfaenger)).then(
-                        () => setMeldung({ ok: true, text: "Adresse zum Abonnieren kopiert." }),
-                        () => setMeldung({ ok: false, text: "Kopieren ist hier gesperrt." }),
-                      )
-                    }
-                  >
-                    Adresse kopieren
-                  </button>
-                )}
-                <button type="button" className="ui-btn gefahr" onClick={() => loeschen(empfaenger)}>
-                  Empfänger löschen
-                </button>
-                {!gleich && <span className="ui-neben">erst speichern, dann testen</span>}
-              </div>
-            </Klappzeile>
-          );
-        })}
-      </Karte>
+      <WeitereEmpfaenger
+        personen={personen}
+        setNeu={setNeu}
+        bearbeite={bearbeite}
+        empfaenger={empfaenger}
+        stand={stand}
+        themen={themen}
+        wege={wege}
+        neu={neu}
+        setze={setze}
+        entwurf={entwurf}
+        busy={busy}
+        ordneZu={ordneZu}
+        teste={teste}
+        setMeldung={setMeldung}
+        loeschen={loeschen}
+      />
       <Verlauf stoss={meldung} />
       <SpeicherLeiste
         offen={!!entwurf}

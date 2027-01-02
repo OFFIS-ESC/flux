@@ -887,6 +887,186 @@ function Anbindung({ quelle, set }: { quelle: Quelle; set: Setzen }) {
   );
 }
 
+// Darstellung, Abfrage und Links einer Quelle.
+function Darstellung({ quelle, set, links }: { quelle: Quelle; set: Setzen; links: { url: string; label: string }[] }) {
+  return (
+    <details className="qu-mehr">
+      <summary>Darstellung, Abfrage und Links</summary>
+      <div className="ui-zwischen">Symbol</div>
+      <IconPicker
+        value={quelle.icon ?? ""}
+        onChange={(icon) => set({ icon })}
+        defaultIcon={effectiveIcon({ role: quelle.role, deviceType: quelle.deviceType })}
+      />
+      {hatIntervall(quelle) && (
+        <div style={{ marginTop: 10 }}>
+          <Formular eng>
+            <ZahlFeld
+              label="Abfrage alle"
+              einheit="s"
+              min={2}
+              wert={quelle.intervalSec}
+              onChange={(v) => {
+                if (v !== "") set({ intervalSec: v });
+              }}
+            />
+            {!istEmu(quelle.role) && (
+              <ZahlFeld
+                label="Höchstens warten"
+                einheit="ms"
+                min={200}
+                wert={quelle.timeoutMs}
+                onChange={(v) => {
+                  if (v !== "") set({ timeoutMs: v });
+                }}
+              />
+            )}
+          </Formular>
+        </div>
+      )}
+      <div className="ui-zwischen">Links, zum Beispiel zur Oberfläche des Geräts</div>
+      {links.map((verweis, i) => {
+        const bearbeite = (p: Partial<typeof verweis>) =>
+          set({ extraLinks: links.map((y, j) => (j === i ? { ...y, ...p } : y)) });
+        return (
+          <div key={i} className="ui-reihe qu-zeile">
+            <input
+              className="ui-eingabe"
+              aria-label="Bezeichnung des Links"
+              placeholder="Bezeichnung"
+              value={verweis.label}
+              onChange={(e) => bearbeite({ label: e.target.value })}
+            />
+            <input
+              className="ui-eingabe"
+              style={{ flex: "2 1 180px" }}
+              aria-label="Adresse des Links"
+              placeholder="http://192.168.1.150"
+              inputMode="url"
+              value={verweis.url}
+              onChange={(e) => bearbeite({ url: e.target.value })}
+            />
+            <button
+              type="button"
+              className="ui-btn"
+              onClick={() => set({ extraLinks: links.filter((_, j) => j !== i) })}
+            >
+              Entfernen
+            </button>
+          </div>
+        );
+      })}
+      <button type="button" className="ui-btn" onClick={() => set({ extraLinks: [...links, { url: "", label: "" }] })}>
+        Link hinzufügen
+      </button>
+      <p className="ui-neben">
+        Kennung dieser Quelle in Meldungen: <code style={{ userSelect: "all" }}>{quelle.id}</code>
+      </p>
+    </details>
+  );
+}
+
+// Strommessung durch eine andere Quelle und Abzüge.
+function Verknuepfungen({
+  quelle,
+  korr,
+  alle,
+  quellen,
+  set,
+  felder,
+}: {
+  quelle: Quelle;
+  korr: { sourceId: string; sign: "+" | "-" }[];
+  alle: Quelle[];
+  quellen: (f: (q: Quelle) => boolean, leer: string, akt?: string) => Array<[string, string]>;
+  set: Setzen;
+  felder: boolean;
+}) {
+  return (
+    <details
+      className="qu-mehr"
+      open={!!quelle.powerSourceId || !!quelle.subordinateOf || korr.length > 0 || undefined}
+    >
+      <summary>Leistung aus anderen Quellen</summary>
+      {quelle.subordinateOf ? (
+        <p>
+          Diese Quelle liefert die Leistung für „
+          {alle.find((q) => q.id === quelle.subordinateOf)?.label ?? quelle.subordinateOf}“ und zählt deshalb nicht als
+          eigenes Gerät.
+        </p>
+      ) : (
+        darfVerknuepfen(quelle) && (
+          <>
+            <Formular>
+              <WahlFeld
+                label="Leistung kommt von"
+                breit
+                wert={quelle.powerSourceId ?? ""}
+                optionen={quellen((q) => !q.powerSourceId, "dieser Quelle selbst", quelle.powerSourceId)}
+                onChange={(v) => set({ powerSourceId: v || undefined })}
+              />
+            </Formular>
+            <p className="ui-neben">
+              Für Geräte, deren Verbrauch ein eigener Zähler misst, etwa eine Wärmepumpe mit Shelly. Der Zähler zählt
+              dann nicht mehr als eigenes Gerät.
+            </p>
+          </>
+        )
+      )}
+      {quelle.role === "consumer" && felder && (
+        <>
+          <Titel>Andere Verbraucher abziehen oder dazurechnen</Titel>
+          {korr.map((korrektur, i) => {
+            const bearbeite = (p: Partial<typeof korrektur>) =>
+              set({ powerCorrections: korr.map((x, j) => (j === i ? { ...x, ...p } : x)) });
+
+            return (
+              <div key={i} className="ui-reihe qu-zeile">
+                <select
+                  className="ui-auswahl"
+                  aria-label="Rechenart"
+                  value={korrektur.sign}
+                  onChange={(e) => bearbeite({ sign: e.target.value as "+" | "-" })}
+                >
+                  <option value="+">plus</option>
+                  <option value="-">minus</option>
+                </select>
+                <select
+                  className="ui-auswahl"
+                  style={{ flex: "1 1 160px" }}
+                  aria-label="Quelle"
+                  value={korrektur.sourceId}
+                  onChange={(e) => bearbeite({ sourceId: e.target.value })}
+                >
+                  {quellen(() => true, "Quelle wählen", korrektur.sourceId).map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="ui-btn"
+                  onClick={() => set({ powerCorrections: korr.filter((_, j) => j !== i) })}
+                >
+                  Entfernen
+                </button>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="ui-btn"
+            onClick={() => set({ powerCorrections: [...korr, { sourceId: "", sign: "-" }] })}
+          >
+            Quelle hinzufügen
+          </button>
+        </>
+      )}
+    </details>
+  );
+}
+
 export function QuellenDetail({
   quelle,
   set,
@@ -1160,87 +1340,7 @@ export function QuellenDetail({
       )}
 
       {(darfVerknuepfen(quelle) || (quelle.role === "consumer" && felder)) && (
-        <details
-          className="qu-mehr"
-          open={!!quelle.powerSourceId || !!quelle.subordinateOf || korr.length > 0 || undefined}
-        >
-          <summary>Leistung aus anderen Quellen</summary>
-          {quelle.subordinateOf ? (
-            <p>
-              Diese Quelle liefert die Leistung für „
-              {alle.find((q) => q.id === quelle.subordinateOf)?.label ?? quelle.subordinateOf}“ und zählt deshalb nicht
-              als eigenes Gerät.
-            </p>
-          ) : (
-            darfVerknuepfen(quelle) && (
-              <>
-                <Formular>
-                  <WahlFeld
-                    label="Leistung kommt von"
-                    breit
-                    wert={quelle.powerSourceId ?? ""}
-                    optionen={quellen((q) => !q.powerSourceId, "dieser Quelle selbst", quelle.powerSourceId)}
-                    onChange={(v) => set({ powerSourceId: v || undefined })}
-                  />
-                </Formular>
-                <p className="ui-neben">
-                  Für Geräte, deren Verbrauch ein eigener Zähler misst, etwa eine Wärmepumpe mit Shelly. Der Zähler
-                  zählt dann nicht mehr als eigenes Gerät.
-                </p>
-              </>
-            )
-          )}
-          {quelle.role === "consumer" && felder && (
-            <>
-              <Titel>Andere Verbraucher abziehen oder dazurechnen</Titel>
-              {korr.map((korrektur, i) => {
-                const bearbeite = (p: Partial<typeof korrektur>) =>
-                  set({ powerCorrections: korr.map((x, j) => (j === i ? { ...x, ...p } : x)) });
-
-                return (
-                  <div key={i} className="ui-reihe qu-zeile">
-                    <select
-                      className="ui-auswahl"
-                      aria-label="Rechenart"
-                      value={korrektur.sign}
-                      onChange={(e) => bearbeite({ sign: e.target.value as "+" | "-" })}
-                    >
-                      <option value="+">plus</option>
-                      <option value="-">minus</option>
-                    </select>
-                    <select
-                      className="ui-auswahl"
-                      style={{ flex: "1 1 160px" }}
-                      aria-label="Quelle"
-                      value={korrektur.sourceId}
-                      onChange={(e) => bearbeite({ sourceId: e.target.value })}
-                    >
-                      {quellen(() => true, "Quelle wählen", korrektur.sourceId).map(([v, l]) => (
-                        <option key={v} value={v}>
-                          {l}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="ui-btn"
-                      onClick={() => set({ powerCorrections: korr.filter((_, j) => j !== i) })}
-                    >
-                      Entfernen
-                    </button>
-                  </div>
-                );
-              })}
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => set({ powerCorrections: [...korr, { sourceId: "", sign: "-" }] })}
-              >
-                Quelle hinzufügen
-              </button>
-            </>
-          )}
-        </details>
+        <Verknuepfungen quelle={quelle} korr={korr} alle={alle} quellen={quellen} set={set} felder={felder} />
       )}
 
       {!rollenangaben.geraet && !istEmu(quelle.role) && istSystem(quelle.connection) ? (
@@ -1274,83 +1374,7 @@ export function QuellenDetail({
         )
       )}
 
-      <details className="qu-mehr">
-        <summary>Darstellung, Abfrage und Links</summary>
-        <div className="ui-zwischen">Symbol</div>
-        <IconPicker
-          value={quelle.icon ?? ""}
-          onChange={(icon) => set({ icon })}
-          defaultIcon={effectiveIcon({ role: quelle.role, deviceType: quelle.deviceType })}
-        />
-        {hatIntervall(quelle) && (
-          <div style={{ marginTop: 10 }}>
-            <Formular eng>
-              <ZahlFeld
-                label="Abfrage alle"
-                einheit="s"
-                min={2}
-                wert={quelle.intervalSec}
-                onChange={(v) => {
-                  if (v !== "") set({ intervalSec: v });
-                }}
-              />
-              {!istEmu(quelle.role) && (
-                <ZahlFeld
-                  label="Höchstens warten"
-                  einheit="ms"
-                  min={200}
-                  wert={quelle.timeoutMs}
-                  onChange={(v) => {
-                    if (v !== "") set({ timeoutMs: v });
-                  }}
-                />
-              )}
-            </Formular>
-          </div>
-        )}
-        <div className="ui-zwischen">Links, zum Beispiel zur Oberfläche des Geräts</div>
-        {links.map((verweis, i) => {
-          const bearbeite = (p: Partial<typeof verweis>) =>
-            set({ extraLinks: links.map((y, j) => (j === i ? { ...y, ...p } : y)) });
-          return (
-            <div key={i} className="ui-reihe qu-zeile">
-              <input
-                className="ui-eingabe"
-                aria-label="Bezeichnung des Links"
-                placeholder="Bezeichnung"
-                value={verweis.label}
-                onChange={(e) => bearbeite({ label: e.target.value })}
-              />
-              <input
-                className="ui-eingabe"
-                style={{ flex: "2 1 180px" }}
-                aria-label="Adresse des Links"
-                placeholder="http://192.168.1.150"
-                inputMode="url"
-                value={verweis.url}
-                onChange={(e) => bearbeite({ url: e.target.value })}
-              />
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => set({ extraLinks: links.filter((_, j) => j !== i) })}
-              >
-                Entfernen
-              </button>
-            </div>
-          );
-        })}
-        <button
-          type="button"
-          className="ui-btn"
-          onClick={() => set({ extraLinks: [...links, { url: "", label: "" }] })}
-        >
-          Link hinzufügen
-        </button>
-        <p className="ui-neben">
-          Kennung dieser Quelle in Meldungen: <code style={{ userSelect: "all" }}>{quelle.id}</code>
-        </p>
-      </details>
+      <Darstellung quelle={quelle} set={set} links={links} />
       <button type="button" className="ui-btn gefahr" style={{ marginTop: 14 }} onClick={onWeg}>
         Quelle löschen
       </button>

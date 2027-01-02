@@ -5,6 +5,7 @@
 // BHKW. Alle übergeben an denselben Stellen an das Haus: Vorlauf rechts bei y = 232, Rücklauf bei y = 372 (siehe
 // ROHRWEG). Prinzipbilder, kein Schnitt durch ein bestimmtes Gerät.
 
+import type { KesselArt } from "../waermepumpe/wpBau";
 import { useId, type CSSProperties } from "react";
 import { zahlText } from "../ui/chartUtils";
 import type { KesselWerte, Rechnung } from "./gasheizungModell";
@@ -45,6 +46,266 @@ export const mitKern = (art: string) => ["gas", "fluessiggas", "oel"].includes(a
 // Lage der Anschlüsse, damit die Rohre im Haus daran anschließen.
 export const ROHRWEG = (art: string) =>
   mitKern(art) ? { vl: "M341,294 H432 V232", rl: "H432 V393 H341", x: 432 } : { vl: "M404,232", rl: "H404", x: 432 };
+
+// Holzkessel: Wassermantel um Brennraum und Rauchgaszüge.
+function Holzkessel({ id, aktiv, rechnung, art }: { id: string; aktiv: boolean; rechnung: Rechnung; art: KesselArt }) {
+  return (
+    <>
+      <path d="M296,166 H250 V150" fill="none" stroke="#aebccd" strokeWidth="24" />
+      <path d="M296,166 H250 V140" fill="none" stroke="#f4f6f9" strokeWidth="20" />
+      <rect x="264" y="142" width="140" height="304" rx="12" fill="#fff" />
+      <rect x="264" y="142" width="140" height="304" rx="12" fill={`url(#${id}m)`} stroke="#8a98ac" strokeWidth="2" />
+      <path
+        d="M284,154 H384 V178 H284 Z M290,178 h16 v66 h-16 Z M326,178 h16 v66 h-16 Z M362,178 h16 v66 h-16 Z M284,244 H384 V412 H284 Z"
+        fill={TIEF}
+      />
+      {[298, 334, 370].map((x, i) => (
+        <path
+          key={x}
+          d={`M${x},262 V172`}
+          data-v={aktiv ? 24 + 40 * rechnung.last + 4 * i : 0}
+          fill="none"
+          stroke="#c9a08c"
+          strokeWidth="5"
+          strokeLinecap="round"
+          strokeDasharray="0.1 15.9"
+          opacity={aktiv ? 0.8 : 0}
+        />
+      ))}
+      <rect
+        x="285"
+        y="250"
+        width="98"
+        height="160"
+        fill="#ff8a3a"
+        opacity="0"
+        data-glut="1"
+        style={{ mixBlendMode: "normal" }}
+        fillOpacity=".25"
+      />
+      <g transform="translate(0,398) scale(1,-1)">
+        {[0, 1, 2, 3].map((i) => (
+          <path key={i} data-flamme={`${i} ${304 + i * 20} 30 1.25`} fill={`url(#${id}fl)`} />
+        ))}
+        {[0, 1, 2].map((i) => (
+          <path key={i} data-flamme={`${i + 20} ${314 + i * 20} 17 0.7`} fill={`url(#${id}in)`} />
+        ))}
+      </g>
+      {art === "scheitholz" ? (
+        <>
+          {[
+            [304, 398],
+            [330, 400],
+            [356, 398],
+            [317, 381],
+            [343, 382],
+          ].map(([x, y]) => (
+            <Scheit key={`${x}${y}`} x={x} y={y} r={12} />
+          ))}
+          <rect x="258" y="300" width="9" height="78" rx="3" fill="#6b7589" />
+          <circle cx="256" cy="339" r="4" fill="#4a5565" />
+        </>
+      ) : (
+        <path d="M292,400 H376 L368,410 H300 Z" fill="#6b7589" />
+      )}
+      <rect x="290" y="418" width="88" height="18" rx="3" fill="#d9dee6" stroke="#8a98ac" strokeWidth="1.4" />
+      <text x="334" y="431" className="wpf-xs">
+        Asche
+      </text>
+    </>
+  );
+}
+
+// Lager für Pellets oder Hackschnitzel mit Schnecke.
+function Holzvorrat({
+  art,
+  aktiv,
+  rechnung,
+}: {
+  art: "pellets" | "hackschnitzel";
+  aktiv: boolean;
+  rechnung: Rechnung;
+}) {
+  return (
+    <>
+      <path
+        d="M150,184 H236 V332 L204,372 H182 L150,332 Z"
+        fill="#fff"
+        stroke="#8a98ac"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+      <path d="M152,226 Q192,212 234,230 V331 L203,370 H183 L152,331 Z" fill={HOLZ} opacity=".3" />
+      {Array.from({ length: 46 }, (_, i) => {
+        const y = 236 + Math.floor(i / 6) * 17;
+        const x = 160 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6;
+        return (
+          y < 332 &&
+          x < 230 &&
+          (art === "pellets" ? (
+            <rect
+              key={i}
+              x={x - 5}
+              y={y - 2.5}
+              width="10"
+              height="5"
+              rx="2.4"
+              fill={HOLZ}
+              transform={`rotate(${(i * 47) % 180} ${x} ${y})`}
+            />
+          ) : (
+            <path
+              key={i}
+              d={`M${x - 6},${y - 3} l9,-3 l4,6 l-8,5 Z`}
+              fill="#a87f4f"
+              transform={`rotate(${(i * 61) % 180} ${x} ${y})`}
+            />
+          ))
+        );
+      })}
+      <path d="M192,384 L296,402" stroke="#8a98ac" strokeWidth="19" strokeLinecap="round" />
+      <path d="M192,384 L296,402" stroke="#eef2f7" strokeWidth="15" strokeLinecap="round" />
+      <path d="M192,384 L296,402" stroke="#b7c2d2" strokeWidth="11" strokeDasharray="2.5 9" />
+      <path
+        d="M192,384 L296,402"
+        data-v={aktiv ? 8 + 14 * rechnung.last : 0}
+        stroke={HOLZ}
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeDasharray="4 11"
+        opacity={aktiv ? 1 : 0.5}
+      />
+      <text x="193" y="178" className="wpf-xs">
+        {art === "pellets" ? "Pelletlager" : "Schnitzellager"}
+      </text>
+      <text x="206" y="420" className="wpf-xs">
+        Schnecke
+      </text>
+    </>
+  );
+}
+
+// Fernwärme: Übergabestation, mit oder ohne Wärmetauscher.
+function Uebergabestation({
+  weg,
+  boden,
+  bau,
+  aktiv,
+  daten,
+}: {
+  weg: (pfad: string, farbe: string, breite?: number, sichtbar?: number, stark?: boolean) => React.JSX.Element;
+  boden: number;
+  bau: KesselBau;
+  aktiv: boolean;
+  daten: KesselDaten;
+}) {
+  return (
+    <>
+      {weg(`M0,${boden + 20} H36 V232 H${bau.direkt ? 402 : 376}`, WARM, 9, aktiv ? 40 : 0)}
+      {weg(`M${bau.direkt ? 402 : 376},372 H78 V${boden + 42} H0`, KALT, 9, aktiv ? 40 : 0)}
+      {!bau.direkt && (
+        <>
+          <rect x="376" y="176" width="28" height="252" rx="7" className="wpf-coilcol" />
+          {Array.from({ length: 10 }, (_, i) => (
+            <path
+              key={i}
+              d={`M${i % 2 ? 390 : 380},${198 + i * 23} h10`}
+              stroke={i < 5 ? WARM : KALT}
+              strokeWidth="3"
+            />
+          ))}
+          <text x="390" y="444" className="wpf-sm">
+            Wärmetauscher
+          </text>
+        </>
+      )}
+      <path d="M206,221 L220,232 L206,243 Z M234,221 L220,232 L234,243 Z" className="wpf-xv" />
+      <path d="M220,232 V212" stroke="#8aa0bb" strokeWidth="2.4" />
+      <rect
+        x="207"
+        y="192"
+        width="26"
+        height="20"
+        rx="5"
+        fill={aktiv ? "#fde8d2" : "#fff"}
+        stroke={aktiv ? "#e8973c" : "#8aa0bb"}
+        strokeWidth="2"
+      />
+      <text x="220" y="184" className="wpf-xs">
+        Regelventil
+      </text>
+      <rect x="176" y="346" width="88" height="52" rx="8" fill="#fff" stroke="#8aa0bb" strokeWidth="2" />
+      <text x="220" y="368" className="wpf-xs">
+        Zähler
+      </text>
+      <text x="220" y="387" className="wpf-val">
+        {daten.kw != null ? `${zahlText(daten.kw, 1)} kW` : "–"}
+      </text>
+      <text x="142" y="254" className="wpf-xs wpf-l">
+        Netz
+      </text>
+    </>
+  );
+}
+
+// BHKW: Der Motor treibt den Generator, die Abwärme heizt.
+function Motorheizkraftwerk({
+  weg,
+  aktiv,
+  daten,
+}: {
+  weg: (pfad: string, farbe: string, breite?: number, sichtbar?: number, stark?: boolean) => React.JSX.Element;
+  aktiv: boolean;
+  daten: KesselDaten;
+}) {
+  return (
+    <>
+      {weg("M222,272 V222 H376", WARM, 8, aktiv ? 40 : 0)}
+      {weg("M376,394 H214 V378", KALT, 8, aktiv ? 40 : 0)}
+      <rect x="376" y="190" width="28" height="220" rx="7" className="wpf-coilcol" />
+      {Array.from({ length: 9 }, (_, i) => (
+        <path key={i} d={`M382,${206 + i * 24} h16`} stroke={i < 5 ? WARM : KALT} strokeWidth="2" />
+      ))}
+      <rect
+        x="158"
+        y="272"
+        width="112"
+        height="104"
+        rx="10"
+        fill={aktiv ? "#fde8d2" : "#eef2f7"}
+        stroke={aktiv ? "#e8973c" : "#8aa0bb"}
+        strokeWidth="2"
+      />
+      {[176, 206, 236].map((x, i) => (
+        <g key={x}>
+          <rect x={x} y="284" width="18" height="40" rx="3" fill={TIEF} />
+          <rect x={x + 2} y={i === 1 ? 294 : 306} width="14" height="9" rx="2" fill="#c3cdda" />
+        </g>
+      ))}
+      <text x="214" y="364" className="wpf-sm">
+        Motor
+      </text>
+      <path d="M270,330 H296" stroke="#6b7589" strokeWidth="7" />
+      <circle cx="326" cy="330" r="30" fill="#fff" stroke={aktiv ? STROM : "#8aa0bb"} strokeWidth="2.6" />
+      <g transform="translate(326,330)">
+        <path
+          data-dreh={aktiv ? 300 : 0}
+          d="M-20,0 A20,20 0 0 1 0,-20 M20,0 A20,20 0 0 1 0,20"
+          fill="none"
+          stroke={aktiv ? STROM : "#b7c2d2"}
+          strokeWidth="3"
+        />
+      </g>
+      <text x="326" y="336" className="wpf-val">
+        G
+      </text>
+      <path d="M326,362 V438" stroke={aktiv ? STROM : AUS} strokeWidth="6" markerEnd="url(#wpf-ast)" />
+      <text x="340" y="428" className="wpf-lbl wpf-l" fill={STROM}>
+        Strom{daten.stromW != null ? ` ${zahlText(Math.abs(daten.stromW), 0)} W` : ""}
+      </text>
+    </>
+  );
+}
 
 // Heizkessel im Haus.
 export function KesselBild({
@@ -193,137 +454,8 @@ export function KesselBild({
       )}
 
       {/* Holzkessel: Wassermantel um Brennraum und Rauchgaszüge */}
-      {holz && (
-        <>
-          <path d="M296,166 H250 V150" fill="none" stroke="#aebccd" strokeWidth="24" />
-          <path d="M296,166 H250 V140" fill="none" stroke="#f4f6f9" strokeWidth="20" />
-          <rect x="264" y="142" width="140" height="304" rx="12" fill="#fff" />
-          <rect
-            x="264"
-            y="142"
-            width="140"
-            height="304"
-            rx="12"
-            fill={`url(#${id}m)`}
-            stroke="#8a98ac"
-            strokeWidth="2"
-          />
-          <path
-            d="M284,154 H384 V178 H284 Z M290,178 h16 v66 h-16 Z M326,178 h16 v66 h-16 Z M362,178 h16 v66 h-16 Z M284,244 H384 V412 H284 Z"
-            fill={TIEF}
-          />
-          {[298, 334, 370].map((x, i) => (
-            <path
-              key={x}
-              d={`M${x},262 V172`}
-              data-v={aktiv ? 24 + 40 * rechnung.last + 4 * i : 0}
-              fill="none"
-              stroke="#c9a08c"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeDasharray="0.1 15.9"
-              opacity={aktiv ? 0.8 : 0}
-            />
-          ))}
-          <rect
-            x="285"
-            y="250"
-            width="98"
-            height="160"
-            fill="#ff8a3a"
-            opacity="0"
-            data-glut="1"
-            style={{ mixBlendMode: "normal" }}
-            fillOpacity=".25"
-          />
-          <g transform="translate(0,398) scale(1,-1)">
-            {[0, 1, 2, 3].map((i) => (
-              <path key={i} data-flamme={`${i} ${304 + i * 20} 30 1.25`} fill={`url(#${id}fl)`} />
-            ))}
-            {[0, 1, 2].map((i) => (
-              <path key={i} data-flamme={`${i + 20} ${314 + i * 20} 17 0.7`} fill={`url(#${id}in)`} />
-            ))}
-          </g>
-          {art === "scheitholz" ? (
-            <>
-              {[
-                [304, 398],
-                [330, 400],
-                [356, 398],
-                [317, 381],
-                [343, 382],
-              ].map(([x, y]) => (
-                <Scheit key={`${x}${y}`} x={x} y={y} r={12} />
-              ))}
-              <rect x="258" y="300" width="9" height="78" rx="3" fill="#6b7589" />
-              <circle cx="256" cy="339" r="4" fill="#4a5565" />
-            </>
-          ) : (
-            <path d="M292,400 H376 L368,410 H300 Z" fill="#6b7589" />
-          )}
-          <rect x="290" y="418" width="88" height="18" rx="3" fill="#d9dee6" stroke="#8a98ac" strokeWidth="1.4" />
-          <text x="334" y="431" className="wpf-xs">
-            Asche
-          </text>
-        </>
-      )}
-      {(art === "pellets" || art === "hackschnitzel") && (
-        <>
-          <path
-            d="M150,184 H236 V332 L204,372 H182 L150,332 Z"
-            fill="#fff"
-            stroke="#8a98ac"
-            strokeWidth="2"
-            strokeLinejoin="round"
-          />
-          <path d="M152,226 Q192,212 234,230 V331 L203,370 H183 L152,331 Z" fill={HOLZ} opacity=".3" />
-          {Array.from({ length: 46 }, (_, i) => {
-            const y = 236 + Math.floor(i / 6) * 17;
-            const x = 160 + (i % 6) * 13 + (Math.floor(i / 6) % 2) * 6;
-            return (
-              y < 332 &&
-              x < 230 &&
-              (art === "pellets" ? (
-                <rect
-                  key={i}
-                  x={x - 5}
-                  y={y - 2.5}
-                  width="10"
-                  height="5"
-                  rx="2.4"
-                  fill={HOLZ}
-                  transform={`rotate(${(i * 47) % 180} ${x} ${y})`}
-                />
-              ) : (
-                <path
-                  key={i}
-                  d={`M${x - 6},${y - 3} l9,-3 l4,6 l-8,5 Z`}
-                  fill="#a87f4f"
-                  transform={`rotate(${(i * 61) % 180} ${x} ${y})`}
-                />
-              ))
-            );
-          })}
-          <path d="M192,384 L296,402" stroke="#8a98ac" strokeWidth="19" strokeLinecap="round" />
-          <path d="M192,384 L296,402" stroke="#eef2f7" strokeWidth="15" strokeLinecap="round" />
-          <path d="M192,384 L296,402" stroke="#b7c2d2" strokeWidth="11" strokeDasharray="2.5 9" />
-          <path
-            d="M192,384 L296,402"
-            data-v={aktiv ? 8 + 14 * rechnung.last : 0}
-            stroke={HOLZ}
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeDasharray="4 11"
-            opacity={aktiv ? 1 : 0.5}
-          />
-          <text x="193" y="178" className="wpf-xs">
-            {art === "pellets" ? "Pelletlager" : "Schnitzellager"}
-          </text>
-          <text x="206" y="420" className="wpf-xs">
-            Schnecke
-          </text>
-        </>
-      )}
+      {holz && <Holzkessel id={id} aktiv={aktiv} rechnung={rechnung} art={art} />}
+      {(art === "pellets" || art === "hackschnitzel") && <Holzvorrat art={art} aktiv={aktiv} rechnung={rechnung} />}
       {art === "scheitholz" && (
         <>
           {[0, 1, 2, 3].flatMap((z) =>
@@ -338,102 +470,10 @@ export function KesselBild({
       )}
 
       {/* Fernwärme: Übergabestation, mit oder ohne Wärmetauscher */}
-      {art === "fernwaerme" && (
-        <>
-          {weg(`M0,${boden + 20} H36 V232 H${bau.direkt ? 402 : 376}`, WARM, 9, aktiv ? 40 : 0)}
-          {weg(`M${bau.direkt ? 402 : 376},372 H78 V${boden + 42} H0`, KALT, 9, aktiv ? 40 : 0)}
-          {!bau.direkt && (
-            <>
-              <rect x="376" y="176" width="28" height="252" rx="7" className="wpf-coilcol" />
-              {Array.from({ length: 10 }, (_, i) => (
-                <path
-                  key={i}
-                  d={`M${i % 2 ? 390 : 380},${198 + i * 23} h10`}
-                  stroke={i < 5 ? WARM : KALT}
-                  strokeWidth="3"
-                />
-              ))}
-              <text x="390" y="444" className="wpf-sm">
-                Wärmetauscher
-              </text>
-            </>
-          )}
-          <path d="M206,221 L220,232 L206,243 Z M234,221 L220,232 L234,243 Z" className="wpf-xv" />
-          <path d="M220,232 V212" stroke="#8aa0bb" strokeWidth="2.4" />
-          <rect
-            x="207"
-            y="192"
-            width="26"
-            height="20"
-            rx="5"
-            fill={aktiv ? "#fde8d2" : "#fff"}
-            stroke={aktiv ? "#e8973c" : "#8aa0bb"}
-            strokeWidth="2"
-          />
-          <text x="220" y="184" className="wpf-xs">
-            Regelventil
-          </text>
-          <rect x="176" y="346" width="88" height="52" rx="8" fill="#fff" stroke="#8aa0bb" strokeWidth="2" />
-          <text x="220" y="368" className="wpf-xs">
-            Zähler
-          </text>
-          <text x="220" y="387" className="wpf-val">
-            {daten.kw != null ? `${zahlText(daten.kw, 1)} kW` : "–"}
-          </text>
-          <text x="142" y="254" className="wpf-xs wpf-l">
-            Netz
-          </text>
-        </>
-      )}
+      {art === "fernwaerme" && <Uebergabestation weg={weg} boden={boden} bau={bau} aktiv={aktiv} daten={daten} />}
 
       {/* BHKW: Motor treibt den Generator, die Abwärme heizt */}
-      {art === "bhkw" && (
-        <>
-          {weg("M222,272 V222 H376", WARM, 8, aktiv ? 40 : 0)}
-          {weg("M376,394 H214 V378", KALT, 8, aktiv ? 40 : 0)}
-          <rect x="376" y="190" width="28" height="220" rx="7" className="wpf-coilcol" />
-          {Array.from({ length: 9 }, (_, i) => (
-            <path key={i} d={`M382,${206 + i * 24} h16`} stroke={i < 5 ? WARM : KALT} strokeWidth="2" />
-          ))}
-          <rect
-            x="158"
-            y="272"
-            width="112"
-            height="104"
-            rx="10"
-            fill={aktiv ? "#fde8d2" : "#eef2f7"}
-            stroke={aktiv ? "#e8973c" : "#8aa0bb"}
-            strokeWidth="2"
-          />
-          {[176, 206, 236].map((x, i) => (
-            <g key={x}>
-              <rect x={x} y="284" width="18" height="40" rx="3" fill={TIEF} />
-              <rect x={x + 2} y={i === 1 ? 294 : 306} width="14" height="9" rx="2" fill="#c3cdda" />
-            </g>
-          ))}
-          <text x="214" y="364" className="wpf-sm">
-            Motor
-          </text>
-          <path d="M270,330 H296" stroke="#6b7589" strokeWidth="7" />
-          <circle cx="326" cy="330" r="30" fill="#fff" stroke={aktiv ? STROM : "#8aa0bb"} strokeWidth="2.6" />
-          <g transform="translate(326,330)">
-            <path
-              data-dreh={aktiv ? 300 : 0}
-              d="M-20,0 A20,20 0 0 1 0,-20 M20,0 A20,20 0 0 1 0,20"
-              fill="none"
-              stroke={aktiv ? STROM : "#b7c2d2"}
-              strokeWidth="3"
-            />
-          </g>
-          <text x="326" y="336" className="wpf-val">
-            G
-          </text>
-          <path d="M326,362 V438" stroke={aktiv ? STROM : AUS} strokeWidth="6" markerEnd="url(#wpf-ast)" />
-          <text x="340" y="428" className="wpf-lbl wpf-l" fill={STROM}>
-            Strom{daten.stromW != null ? ` ${zahlText(Math.abs(daten.stromW), 0)} W` : ""}
-          </text>
-        </>
-      )}
+      {art === "bhkw" && <Motorheizkraftwerk weg={weg} aktiv={aktiv} daten={daten} />}
 
       {/* Kennwerte im Gerät und Brennstoff darunter */}
       <text x="424" y="162" className="wpf-room" style={{ textAnchor: "start", fontSize: 25 }}>

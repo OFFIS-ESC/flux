@@ -195,6 +195,271 @@ function taktRisiko(plan: Schaltpunkt[]): boolean {
   });
 }
 
+// Ein Schaltpunkt des Wochenfahrplans, aufgeklappt mit Tagen, Uhrzeit und Aktionen.
+function Schaltpunktzeile({
+  i,
+  giltHeute,
+  schaltpunkt,
+  auf,
+  setOffen,
+  aktionText,
+  setEntwurf,
+  plan,
+  aendere,
+  cmd,
+  aktion,
+}: {
+  i: number;
+  giltHeute: boolean;
+  schaltpunkt: Schaltpunkt;
+  auf: boolean;
+  setOffen: React.Dispatch<React.SetStateAction<number | null>>;
+  aktionText: (a: Aktion) => string;
+  setEntwurf: React.Dispatch<React.SetStateAction<Schaltpunkt[] | null>>;
+  plan: Schaltpunkt[];
+  aendere: (i: number, p: Partial<Schaltpunkt>) => void;
+  cmd: (set: string) => HeishaBefehl | undefined;
+  aktion: (i: number, k: number, a: Aktion | null) => void;
+}) {
+  return (
+    <Fragment>
+      <div className={`wp-punkt${giltHeute ? " heute" : ""}`}>
+        <button
+          type="button"
+          className={`ui-zeile${schaltpunkt.aktiv ? "" : " ruht"}`}
+          aria-expanded={auf}
+          onClick={() => setOffen(auf ? null : i)}
+        >
+          <span className="wp-punkt-zeit">{schaltpunkt.zeit}</span>
+          <span className="wp-punkt-tage">{tageText(schaltpunkt.tage)}</span>
+          <span className="ui-zeile-name">
+            {schaltpunkt.aktionen.map(aktionText).join(", ") || "keine Aktion"}
+            {!schaltpunkt.aktiv && <span className="ui-neben"> (pausiert)</span>}
+          </span>
+        </button>
+        <button
+          type="button"
+          className="ui-iconbtn"
+          aria-label={`Schaltpunkt ${tageText(schaltpunkt.tage)} ${schaltpunkt.zeit} löschen`}
+          title="Löschen"
+          onClick={() => {
+            setEntwurf(plan.filter((_, k) => k !== i));
+            setOffen(null);
+          }}
+        >
+          <Symbol name="schliessen" groesse={16} />
+        </button>
+      </div>
+      {auf && (
+        <div className="ui-detail">
+          <div className="ui-reihe">
+            <input
+              type="time"
+              className="ui-eingabe"
+              aria-label="Uhrzeit"
+              value={schaltpunkt.zeit}
+              onChange={(ev) => ev.target.value && aendere(i, { zeit: ev.target.value })}
+            />
+            <Umschalter
+              label="Schaltpunkt"
+              optionen={[
+                { v: 1, l: "Aktiv" },
+                { v: 0, l: "Pausiert" },
+              ]}
+              wert={schaltpunkt.aktiv ? 1 : 0}
+              onChange={(v) => aendere(i, { aktiv: v === 1 })}
+            />
+          </div>
+          <div className="ui-umschalter breit" role="group" aria-label="Wochentage" style={{ margin: "8px 0" }}>
+            {TAGE.map((tagname, tagnummer) => (
+              <button
+                key={tagname}
+                type="button"
+                style={{ padding: 0 }}
+                aria-pressed={schaltpunkt.tage.includes(tagnummer)}
+                onClick={() =>
+                  aendere(i, {
+                    tage: schaltpunkt.tage.includes(tagnummer)
+                      ? schaltpunkt.tage.filter((x) => x !== tagnummer)
+                      : [...schaltpunkt.tage, tagnummer].sort((a, b) => a - b),
+                  })
+                }
+              >
+                {tagname}
+              </button>
+            ))}
+          </div>
+          <div className="ui-reihe">
+            <button type="button" className="ui-btn" onClick={() => aendere(i, { tage: [...ALLE] })}>
+              Täglich
+            </button>
+            <button type="button" className="ui-btn" onClick={() => aendere(i, { tage: [0, 1, 2, 3, 4] })}>
+              Mo bis Fr
+            </button>
+            <button type="button" className="ui-btn" onClick={() => aendere(i, { tage: [5, 6] })}>
+              Sa und So
+            </button>
+          </div>
+          <div className="ui-zwischen">Dann einstellen</div>
+          {schaltpunkt.aktionen.map((eintrag, nummer) => {
+            const heishaBefehl = cmd(eintrag.set);
+            return (
+              <div
+                key={nummer}
+                style={{ borderTop: nummer ? "1px solid var(--c-linie)" : undefined, padding: "6px 0" }}
+              >
+                <div className="ui-reihe" style={{ flexWrap: "nowrap" }}>
+                  <select
+                    className="ui-auswahl"
+                    style={{ flex: "1 1 auto", minWidth: 0 }}
+                    aria-label="Einstellung"
+                    value={eintrag.set}
+                    onChange={(ev) => aktion(i, nummer, { set: ev.target.value, value: START[ev.target.value] ?? 0 })}
+                  >
+                    {[...new Set([...BEFEHLE, eintrag.set])].map((s) => (
+                      <option key={s} value={s}>
+                        {cmd(s) ? (s === "SetDHWTemp" ? "Warmwasser-Zieltemperatur" : name(cmd(s)!)) : s}
+                      </option>
+                    ))}
+                  </select>
+                  {heishaBefehl?.enumValues && (
+                    <select
+                      className="ui-auswahl"
+                      style={{ flex: "1 1 auto", minWidth: 0 }}
+                      aria-label="Wert"
+                      value={Number(eintrag.value)}
+                      onChange={(ev) => aktion(i, nummer, { ...eintrag, value: Number(ev.target.value) })}
+                    >
+                      {heishaBefehl.enumValues.map((v) => (
+                        <option key={v} value={v}>
+                          {wertText(eintrag.set, v)}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button
+                    type="button"
+                    className="ui-iconbtn"
+                    aria-label="Einstellung entfernen"
+                    title="Entfernen"
+                    onClick={() => aktion(i, nummer, null)}
+                  >
+                    <Symbol name="schliessen" groesse={16} />
+                  </button>
+                </div>
+                {heishaBefehl && !heishaBefehl.enumValues && (
+                  <div className="ui-reihen">
+                    <Zahlwahl
+                      label="Wert"
+                      neben={
+                        eintrag.set === "SetZ1HeatRequestTemperature"
+                          ? "-5 bis 5 verschiebt die Heizkurve, ab 20 feste Temperatur"
+                          : undefined
+                      }
+                      einheit={EINHEITEN[eintrag.set] ?? ""}
+                      min={heishaBefehl.min ?? 0}
+                      max={heishaBefehl.max ?? 100}
+                      wert={Number(eintrag.value)}
+                      onChange={(v) => aktion(i, nummer, { ...eintrag, value: v })}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="ui-btn"
+            style={{ marginTop: 6 }}
+            onClick={() => aendere(i, { aktionen: [...schaltpunkt.aktionen, { set: "SetOperationMode", value: 4 }] })}
+          >
+            Weitere Einstellung
+          </button>
+        </div>
+      )}
+    </Fragment>
+  );
+}
+
+// Übernimmt einen Vorschlag der Empfehlung in den Wochenfahrplan.
+function vorschlagUebernahme({
+  entwurf,
+  setMeldung,
+  laden,
+  schreibe,
+  aktiv,
+}: {
+  entwurf: Schaltpunkt[] | null;
+  setMeldung: React.Dispatch<React.SetStateAction<Rueckmeldung | null>>;
+  laden: () => Promise<Schaltpunkt[] | null>;
+  schreibe: (neu: Schaltpunkt[], text: string) => Promise<boolean>;
+  aktiv: boolean;
+}) {
+  // Vorschlag übernehmen: ersetzt alle Schaltpunkte des Zieltages. Einträge für
+  // mehrere Tage verlieren nur diesen Tag. Je Block ein- und ausschalten, das
+  // Warmwasser folgt am Ende des letzten Blocks (gleiche Regel wie im Server).
+  const uebernehmen = async (
+    datum: string,
+    tagName: string,
+    bloecke: Array<{ startH: number; endH: number }>,
+    wwDauerH: number,
+    ueberlappMin: number,
+  ) => {
+    if (entwurf) {
+      setMeldung({ ok: false, text: "Im Fahrplan sind Änderungen offen. Bitte erst speichern oder verwerfen." });
+      return;
+    }
+    const jetzt = await laden();
+    if (!jetzt) {
+      setMeldung({ ok: false, text: "Der Fahrplan konnte nicht geladen werden." });
+      return;
+    }
+    const wochentag = (new Date(`${datum}T12:00:00`).getDay() + 6) % 7;
+    const zeit = (h: number) => {
+      const m = Math.min(1439, Math.round(h * 60));
+      return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    };
+    const punkt = (h: number, aktionen: Aktion[]): Schaltpunkt => ({
+      tage: [wochentag],
+      zeit: zeit(h),
+      aktionen,
+      aktiv: true,
+    });
+
+    const letzter = bloecke[bloecke.length - 1];
+    const ww = Math.max(letzter.startH, letzter.endH - wwDauerH);
+    const neu = [
+      ...jetzt.flatMap((e) =>
+        !e.tage.includes(wochentag)
+          ? [e]
+          : e.tage.length === 1
+            ? []
+            : [{ ...e, tage: e.tage.filter((t) => t !== wochentag) }],
+      ),
+      ...bloecke.flatMap((block) => [
+        punkt(block.startH, [
+          { set: "SetHeatpump", value: 1 },
+          { set: "SetOperationMode", value: 0 },
+        ]),
+        ...(block === letzter
+          ? [
+              punkt(ww, [{ set: "SetOperationMode", value: 4 }]),
+              punkt(Math.min(block.endH, ww + ueberlappMin / 60), [{ set: "SetOperationMode", value: 3 }]),
+            ]
+          : []),
+        punkt(block.endH, [{ set: "SetHeatpump", value: 0 }]),
+      ]),
+    ];
+
+    await schreibe(
+      neu,
+      `Vorschlag für ${tagName} in den Fahrplan übernommen.${aktiv ? "" : " Der Fahrplan ist noch ausgeschaltet."}`,
+    );
+  };
+
+  return { uebernehmen };
+}
+
 export function WpFahrplanPage() {
   const { stand, fehler } = useSteuerung();
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
@@ -294,67 +559,7 @@ export function WpFahrplanPage() {
     setBusy(false);
   };
 
-  // Vorschlag übernehmen: ersetzt alle Schaltpunkte des Zieltages. Einträge für
-  // mehrere Tage verlieren nur diesen Tag. Je Block ein- und ausschalten, das
-  // Warmwasser folgt am Ende des letzten Blocks (gleiche Regel wie im Server).
-  const uebernehmen = async (
-    datum: string,
-    tagName: string,
-    bloecke: Array<{ startH: number; endH: number }>,
-    wwDauerH: number,
-    ueberlappMin: number,
-  ) => {
-    if (entwurf) {
-      setMeldung({ ok: false, text: "Im Fahrplan sind Änderungen offen. Bitte erst speichern oder verwerfen." });
-      return;
-    }
-    const jetzt = await laden();
-    if (!jetzt) {
-      setMeldung({ ok: false, text: "Der Fahrplan konnte nicht geladen werden." });
-      return;
-    }
-    const wochentag = (new Date(`${datum}T12:00:00`).getDay() + 6) % 7;
-    const zeit = (h: number) => {
-      const m = Math.min(1439, Math.round(h * 60));
-      return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-    };
-    const punkt = (h: number, aktionen: Aktion[]): Schaltpunkt => ({
-      tage: [wochentag],
-      zeit: zeit(h),
-      aktionen,
-      aktiv: true,
-    });
-
-    const letzter = bloecke[bloecke.length - 1];
-    const ww = Math.max(letzter.startH, letzter.endH - wwDauerH);
-    const neu = [
-      ...jetzt.flatMap((e) =>
-        !e.tage.includes(wochentag)
-          ? [e]
-          : e.tage.length === 1
-            ? []
-            : [{ ...e, tage: e.tage.filter((t) => t !== wochentag) }],
-      ),
-      ...bloecke.flatMap((block) => [
-        punkt(block.startH, [
-          { set: "SetHeatpump", value: 1 },
-          { set: "SetOperationMode", value: 0 },
-        ]),
-        ...(block === letzter
-          ? [
-              punkt(ww, [{ set: "SetOperationMode", value: 4 }]),
-              punkt(Math.min(block.endH, ww + ueberlappMin / 60), [{ set: "SetOperationMode", value: 3 }]),
-            ]
-          : []),
-        punkt(block.endH, [{ set: "SetHeatpump", value: 0 }]),
-      ]),
-    ];
-
-    await schreibe(
-      neu,
-      `Vorschlag für ${tagName} in den Fahrplan übernommen.${aktiv ? "" : " Der Fahrplan ist noch ausgeschaltet."}`,
-    );
-  };
+  const { uebernehmen } = vorschlagUebernahme({ entwurf, setMeldung, laden, schreibe, aktiv });
 
   // Heute zuerst, dann die folgenden Tage, jeweils nach Uhrzeit.
   const abstand = (e: Schaltpunkt) => (e.tage.length ? Math.min(...e.tage.map((t) => (t - heute + 7) % 7)) : 7);
@@ -437,181 +642,20 @@ export function WpFahrplanPage() {
                   const auf = offen === i;
                   const giltHeute = schaltpunkt.aktiv && schaltpunkt.tage.includes(heute);
                   return (
-                    <Fragment key={i}>
-                      <div className={`wp-punkt${giltHeute ? " heute" : ""}`}>
-                        <button
-                          type="button"
-                          className={`ui-zeile${schaltpunkt.aktiv ? "" : " ruht"}`}
-                          aria-expanded={auf}
-                          onClick={() => setOffen(auf ? null : i)}
-                        >
-                          <span className="wp-punkt-zeit">{schaltpunkt.zeit}</span>
-                          <span className="wp-punkt-tage">{tageText(schaltpunkt.tage)}</span>
-                          <span className="ui-zeile-name">
-                            {schaltpunkt.aktionen.map(aktionText).join(", ") || "keine Aktion"}
-                            {!schaltpunkt.aktiv && <span className="ui-neben"> (pausiert)</span>}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          className="ui-iconbtn"
-                          aria-label={`Schaltpunkt ${tageText(schaltpunkt.tage)} ${schaltpunkt.zeit} löschen`}
-                          title="Löschen"
-                          onClick={() => {
-                            setEntwurf(plan.filter((_, k) => k !== i));
-                            setOffen(null);
-                          }}
-                        >
-                          <Symbol name="schliessen" groesse={16} />
-                        </button>
-                      </div>
-                      {auf && (
-                        <div className="ui-detail">
-                          <div className="ui-reihe">
-                            <input
-                              type="time"
-                              className="ui-eingabe"
-                              aria-label="Uhrzeit"
-                              value={schaltpunkt.zeit}
-                              onChange={(ev) => ev.target.value && aendere(i, { zeit: ev.target.value })}
-                            />
-                            <Umschalter
-                              label="Schaltpunkt"
-                              optionen={[
-                                { v: 1, l: "Aktiv" },
-                                { v: 0, l: "Pausiert" },
-                              ]}
-                              wert={schaltpunkt.aktiv ? 1 : 0}
-                              onChange={(v) => aendere(i, { aktiv: v === 1 })}
-                            />
-                          </div>
-                          <div
-                            className="ui-umschalter breit"
-                            role="group"
-                            aria-label="Wochentage"
-                            style={{ margin: "8px 0" }}
-                          >
-                            {TAGE.map((tagname, tagnummer) => (
-                              <button
-                                key={tagname}
-                                type="button"
-                                style={{ padding: 0 }}
-                                aria-pressed={schaltpunkt.tage.includes(tagnummer)}
-                                onClick={() =>
-                                  aendere(i, {
-                                    tage: schaltpunkt.tage.includes(tagnummer)
-                                      ? schaltpunkt.tage.filter((x) => x !== tagnummer)
-                                      : [...schaltpunkt.tage, tagnummer].sort((a, b) => a - b),
-                                  })
-                                }
-                              >
-                                {tagname}
-                              </button>
-                            ))}
-                          </div>
-                          <div className="ui-reihe">
-                            <button type="button" className="ui-btn" onClick={() => aendere(i, { tage: [...ALLE] })}>
-                              Täglich
-                            </button>
-                            <button
-                              type="button"
-                              className="ui-btn"
-                              onClick={() => aendere(i, { tage: [0, 1, 2, 3, 4] })}
-                            >
-                              Mo bis Fr
-                            </button>
-                            <button type="button" className="ui-btn" onClick={() => aendere(i, { tage: [5, 6] })}>
-                              Sa und So
-                            </button>
-                          </div>
-                          <div className="ui-zwischen">Dann einstellen</div>
-                          {schaltpunkt.aktionen.map((eintrag, nummer) => {
-                            const heishaBefehl = cmd(eintrag.set);
-                            return (
-                              <div
-                                key={nummer}
-                                style={{ borderTop: nummer ? "1px solid var(--c-linie)" : undefined, padding: "6px 0" }}
-                              >
-                                <div className="ui-reihe" style={{ flexWrap: "nowrap" }}>
-                                  <select
-                                    className="ui-auswahl"
-                                    style={{ flex: "1 1 auto", minWidth: 0 }}
-                                    aria-label="Einstellung"
-                                    value={eintrag.set}
-                                    onChange={(ev) =>
-                                      aktion(i, nummer, { set: ev.target.value, value: START[ev.target.value] ?? 0 })
-                                    }
-                                  >
-                                    {[...new Set([...BEFEHLE, eintrag.set])].map((s) => (
-                                      <option key={s} value={s}>
-                                        {cmd(s)
-                                          ? s === "SetDHWTemp"
-                                            ? "Warmwasser-Zieltemperatur"
-                                            : name(cmd(s)!)
-                                          : s}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {heishaBefehl?.enumValues && (
-                                    <select
-                                      className="ui-auswahl"
-                                      style={{ flex: "1 1 auto", minWidth: 0 }}
-                                      aria-label="Wert"
-                                      value={Number(eintrag.value)}
-                                      onChange={(ev) =>
-                                        aktion(i, nummer, { ...eintrag, value: Number(ev.target.value) })
-                                      }
-                                    >
-                                      {heishaBefehl.enumValues.map((v) => (
-                                        <option key={v} value={v}>
-                                          {wertText(eintrag.set, v)}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  )}
-                                  <button
-                                    type="button"
-                                    className="ui-iconbtn"
-                                    aria-label="Einstellung entfernen"
-                                    title="Entfernen"
-                                    onClick={() => aktion(i, nummer, null)}
-                                  >
-                                    <Symbol name="schliessen" groesse={16} />
-                                  </button>
-                                </div>
-                                {heishaBefehl && !heishaBefehl.enumValues && (
-                                  <div className="ui-reihen">
-                                    <Zahlwahl
-                                      label="Wert"
-                                      neben={
-                                        eintrag.set === "SetZ1HeatRequestTemperature"
-                                          ? "-5 bis 5 verschiebt die Heizkurve, ab 20 feste Temperatur"
-                                          : undefined
-                                      }
-                                      einheit={EINHEITEN[eintrag.set] ?? ""}
-                                      min={heishaBefehl.min ?? 0}
-                                      max={heishaBefehl.max ?? 100}
-                                      wert={Number(eintrag.value)}
-                                      onChange={(v) => aktion(i, nummer, { ...eintrag, value: v })}
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                          <button
-                            type="button"
-                            className="ui-btn"
-                            style={{ marginTop: 6 }}
-                            onClick={() =>
-                              aendere(i, { aktionen: [...schaltpunkt.aktionen, { set: "SetOperationMode", value: 4 }] })
-                            }
-                          >
-                            Weitere Einstellung
-                          </button>
-                        </div>
-                      )}
-                    </Fragment>
+                    <Schaltpunktzeile
+                      key={i}
+                      i={i}
+                      giltHeute={giltHeute}
+                      schaltpunkt={schaltpunkt}
+                      auf={auf}
+                      setOffen={setOffen}
+                      aktionText={aktionText}
+                      setEntwurf={setEntwurf}
+                      plan={plan}
+                      aendere={aendere}
+                      cmd={cmd}
+                      aktion={aktion}
+                    />
                   );
                 })}
               </div>

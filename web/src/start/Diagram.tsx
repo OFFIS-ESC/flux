@@ -4,7 +4,7 @@
 // Energiefluss der Gesamtansicht: zeichnet Leistungen und Pfeile zwischen Netz, Haus, PV,
 // Speicher, Auto und Wärmepumpe.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { zahlText } from "../ui/chartUtils";
 import type { Ausstattung } from "../rahmen/ausstattung";
 import diagramSvg from "../diagram.svg?raw";
@@ -73,16 +73,37 @@ const zweiStellen = (n: number | null | undefined) => zahlText(Number.isFinite(n
 const ganzzahl = (n: number | null | undefined) =>
   Math.trunc(Number.isFinite(n as number) ? (n as number) : 0).toString();
 
-export function Diagram({ state, ausstattung }: { state: FullState; ausstattung: Ausstattung }) {
-  const bild = useMemo(
-    () => zeichnung(ausstattung),
-    [ausstattung.pv, ausstattung.speicher, ausstattung.tank, ausstattung.abnehmer],
+// Weiße Zahl auf einem Pfeil, damit sie auf jeder Farbe lesbar ist. Auf senkrechten Pfeilen steht sie hochkant.
+function Pfeilwert({
+  ort,
+  hochkant,
+  stil,
+  children,
+}: {
+  ort: Parameters<typeof pos>[0];
+  hochkant?: boolean;
+  stil?: CSSProperties;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        ...pos(ort),
+        ...stil,
+        color: "#fff",
+        fontSize: "var(--fs-diagram-value)",
+        fontWeight: 600,
+        whiteSpace: "nowrap",
+        ...(hochkant ? { writingMode: "vertical-rl" } : {}),
+      }}
+    >
+      {children}
+    </div>
   );
-  const oben = ausstattung.pv || ausstattung.tank ? 0 : 240;
-  const unten = ausstattung.abnehmer ? DIAGRAM_HOEHE : 760;
-  const { live: livewerte, day: tageswerte, time } = state;
-  const eng = !orange(ausstattung);
+}
 
+// Verkleinert das Bild auf die Breite seines Rahmens.
+function useMassstab() {
   // Responsive Skalierung: Diagramm bleibt intern 800px (Overlays sitzen
   // pixelgenau), wird aber per transform:scale auf die Containerbreite
   // heruntergerechnet. ResizeObserver ist zuverlässiger als CSS-vw-Einheiten.
@@ -106,10 +127,16 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
     };
   }, []);
 
+  return { wrapRef, scale };
+}
+
+// Erwarteter PV-Ertrag für den Rest des Tages in kWh, alle fünf Minuten neu.
+function useRestPrognose() {
   // Prognostizierter Rest-PV-Ertrag des heutigen Tages (aus gespeicherter
   // Prognose). Wird für die Anzeige unter dem Tagesertrag genutzt, alle 5 min
   // aktualisiert.
   const [restPvKwh, setRestPvKwh] = useState<number | null>(null);
+
   useEffect(() => {
     let abgebrochen = false;
     const load = () => {
@@ -141,6 +168,23 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
       clearInterval(wecker);
     };
   }, []);
+
+  return restPvKwh;
+}
+
+export function Diagram({ state, ausstattung }: { state: FullState; ausstattung: Ausstattung }) {
+  const bild = useMemo(
+    () => zeichnung(ausstattung),
+    [ausstattung.pv, ausstattung.speicher, ausstattung.tank, ausstattung.abnehmer],
+  );
+  const oben = ausstattung.pv || ausstattung.tank ? 0 : 240;
+  const unten = ausstattung.abnehmer ? DIAGRAM_HOEHE : 760;
+  const { live: livewerte, day: tageswerte, time } = state;
+  const eng = !orange(ausstattung);
+
+  const { wrapRef, scale } = useMassstab();
+
+  const restPvKwh = useRestPrognose();
 
   // Aggregierte Werte kommen jetzt fertig aus dem Backend (rollenbasiert).
   // gridPower: negativ = Einspeisung, positiv = Bezug.
@@ -227,59 +271,21 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
           Ladeleistung waagerecht im Pfeil nahe der Spitze (Batterie),
           Tagesenergie hochkant im vertikalen Pfeilstück am oberen Ende.
           Weiße Schrift, damit sie auf dem grünen Pfeil lesbar ist. */}
-        {ladeSonne > 1 && (
-          <div
-            style={{
-              ...pos("batteryCharging"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {ganzzahl(ladeSonne)} W
-          </div>
-        )}
+        {ladeSonne > 1 && <Pfeilwert ort="batteryCharging">{ganzzahl(ladeSonne)} W</Pfeilwert>}
         {ladeSonneTag >= 0.01 && (
-          <div
-            style={{
-              ...pos("batteryChargedDay"),
-              ...(eng ? { left: 423 } : {}),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="batteryChargedDay" stil={eng ? { left: 423 } : undefined} hochkant>
             {zweiStellen(ladeSonneTag)} kWh
-          </div>
+          </Pfeilwert>
         )}
         {livewerte.batteryOutPower > 1 && (
-          <div
-            style={{
-              ...pos("batteryFeedin"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
+          <Pfeilwert ort="batteryFeedin">
             {ganzzahl(livewerte.batteryOutPower - livewerte.batteryTo42cPower)} W
-          </div>
+          </Pfeilwert>
         )}
         {tageswerte.batteryOutDay >= 0.01 && (
-          <div
-            style={{
-              ...pos("batteryFeedinDay"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
+          <Pfeilwert ort="batteryFeedinDay">
             {zweiStellen(tageswerte.batteryOutDay - tageswerte.batteryTo42cEnergy)} kWh
-          </div>
+          </Pfeilwert>
         )}
 
         {/* Batterie-Netzladung (batteryIn): grauer Pfeil Netz -> Batterie.
@@ -287,33 +293,14 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
           Tagesenergie hochkant im vertikalen Pfeilstück am anderen Ende.
           Weiße Schrift, damit sie auf dem grauen Pfeil lesbar ist. */}
         {ladeNetz > 1 && (
-          <div
-            style={{
-              ...pos("batteryInPower"),
-              ...(eng ? { top: 384 } : {}),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
+          <Pfeilwert ort="batteryInPower" stil={eng ? { top: 384 } : undefined}>
             {ganzzahl(ladeNetz)} W
-          </div>
+          </Pfeilwert>
         )}
         {ladeNetzTag >= 0.01 && (
-          <div
-            style={{
-              ...pos("batteryInDay"),
-              ...(eng ? { left: 423 } : {}),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="batteryInDay" stil={eng ? { left: 423 } : undefined} hochkant>
             {zweiStellen(ladeNetzTag)} kWh
-          </div>
+          </Pfeilwert>
         )}
 
         {/* Verbrauch */}
@@ -333,60 +320,21 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
             <span className="sun-icon">☀️</span> Rest-Prognose: {zweiStellen(restPvKwh)} kWh
           </div>
         )}
-        {pvConsumePower > 0 && (
-          <div
-            style={{
-              ...pos("pvConsume"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {ganzzahl(pvConsumePower)} W
-          </div>
-        )}
+        {pvConsumePower > 0 && <Pfeilwert ort="pvConsume">{ganzzahl(pvConsumePower)} W</Pfeilwert>}
         {pvConsumedDay >= 0.01 && (
-          <div
-            style={{
-              ...pos("pvConsumedDay"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="pvConsumedDay" hochkant>
             {zweiStellen(pvConsumedDay)} kWh
-          </div>
+          </Pfeilwert>
         )}
         {livewerte.gridPower + livewerte.sharing42cPowerNow < 0 && (
-          <div
-            style={{
-              ...pos("pvFeedin"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="pvFeedin" hochkant>
             {ganzzahl(livewerte.gridPower * -1 - livewerte.sharing42cPowerNow)} W
-          </div>
+          </Pfeilwert>
         )}
         {tageswerte.gridDayEingespeist - livewerte.sharing42cEnergyDay >= 0.01 && (
-          <div
-            style={{
-              ...pos("pvFeedinDay"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="pvFeedinDay" hochkant>
             {zweiStellen(tageswerte.gridDayEingespeist - livewerte.sharing42cEnergyDay)} kWh
-          </div>
+          </Pfeilwert>
         )}
         {/* Einspeisevergütung (pvEarnedDay) ausgeblendet – §42c separat unten:
       {d.tagesEinspeiseverguetung >= 0.01 && (
@@ -396,32 +344,11 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
       )} */}
 
         {/* Netz */}
-        {livewerte.gridPower > 0 && (
-          <div
-            style={{
-              ...pos("grid"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {ganzzahl(livewerte.gridPower)} W
-          </div>
-        )}
+        {livewerte.gridPower > 0 && <Pfeilwert ort="grid">{ganzzahl(livewerte.gridPower)} W</Pfeilwert>}
         {tageswerte.gridDayBezug >= 0.01 && (
-          <div
-            style={{
-              ...pos("gridDay"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="gridDay" hochkant>
             {zweiStellen(tageswerte.gridDayBezug)} kWh
-          </div>
+          </Pfeilwert>
         )}
         {/* Netzbezugskosten am Pfeil ausgeblendet – Kostenaufstellung rechts:
       {d.gridDayBezug > 0.01 && (
@@ -482,101 +409,36 @@ export function Diagram({ state, ausstattung }: { state: FullState; ausstattung:
           sharing42cPowerNow = durch eigene Einspeisung gedeckter Anteil,
           sharing42cPowerNowOther = vom Reststromlieferanten gedeckter Rest. */}
         {livewerte.sharing42cPowerNow > 0 && (
-          <div
-            style={{
-              ...pos("sharing42cPower"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="sharing42cPower" hochkant>
             {ganzzahl(livewerte.sharing42cPowerNow)} W
-          </div>
+          </Pfeilwert>
         )}
         {livewerte.sharing42cPowerNowOther > 0 && (
-          <div
-            style={{
-              ...pos("sharing42cPowerOther"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="sharing42cPowerOther" hochkant>
             {ganzzahl(livewerte.sharing42cPowerNowOther)} W
-          </div>
+          </Pfeilwert>
         )}
         {livewerte.sharing42cEnergyDay > 0.01 && (
-          <div
-            style={{
-              ...pos("sharing42cEnergyDay"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="sharing42cEnergyDay" hochkant>
             {zweiStellen(livewerte.sharing42cEnergyDay)} kWh
-          </div>
+          </Pfeilwert>
         )}
 
         {tageswerte.pvTo42cEnergy >= 0.01 && (
-          <div
-            style={{
-              ...pos("pvTo42cEnergy"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="pvTo42cEnergy" hochkant>
             {zweiStellen(tageswerte.pvTo42cEnergy)} kWh
-          </div>
+          </Pfeilwert>
         )}
         {livewerte.pvTo42cPower > 0 && (
-          <div
-            style={{
-              ...pos("pvTo42cPower"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              writingMode: "vertical-rl",
-            }}
-          >
+          <Pfeilwert ort="pvTo42cPower" hochkant>
             {ganzzahl(livewerte.pvTo42cPower)} W
-          </div>
+          </Pfeilwert>
         )}
         {tageswerte.batteryTo42cEnergy >= 0.01 && (
-          <div
-            style={{
-              ...pos("batteryTo42cEnergy"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {zweiStellen(tageswerte.batteryTo42cEnergy)} kWh
-          </div>
+          <Pfeilwert ort="batteryTo42cEnergy">{zweiStellen(tageswerte.batteryTo42cEnergy)} kWh</Pfeilwert>
         )}
         {livewerte.batteryTo42cPower > 0 && (
-          <div
-            style={{
-              ...pos("batteryTo42cPower"),
-              color: "#fff",
-              fontSize: "var(--fs-diagram-value)",
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {ganzzahl(livewerte.batteryTo42cPower)} W
-          </div>
+          <Pfeilwert ort="batteryTo42cPower">{ganzzahl(livewerte.batteryTo42cPower)} W</Pfeilwert>
         )}
 
         {/* §42c-Vergütung ausgeblendet:

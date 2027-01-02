@@ -184,6 +184,434 @@ const tagName = (iso: string) => {
 
 const gross = (s: string) => s[0].toUpperCase() + s.slice(1);
 
+// Karte „Prognosen“: je Ziel ein Verlauf mit dem besten Zeitfenster.
+function Prognosen({
+  tage,
+  von,
+  bis,
+  ms,
+  data,
+}: {
+  tage: TagE[];
+  von: number;
+  bis: number;
+  ms: (t: TagE, h: number) => number;
+  data: Daten;
+}) {
+  return (
+    <Karte
+      titel="Prognosen"
+      zusatz={tage.map((t) => tagName(t.datum)).join(" und ")}
+      rechts={<ChartDownloadButton dateiname="fahrplan-prognosen" />}
+      info={
+        <p>
+          Hinterlegt ist jeweils das beste Zeitfenster, der orange Teil ist für Warmwasser vorgesehen. Gestrichelte
+          Linien sind vorläufig, weil die endgültigen Werte noch fehlen.
+        </p>
+      }
+    >
+      <div className="ui-spalten">
+        {ZIELE.map((zieloption) => (
+          <div key={zieloption.v} data-titel={zieloption.bild}>
+            <div className="ui-zwischen" style={{ margin: "4px 0 2px" }}>
+              {zieloption.bild}
+            </div>
+            <ZeitDiagramm
+              von={von}
+              bis={bis}
+              einheit={zieloption.einheit}
+              nachkommastellen={zieloption.nk}
+              ab0={zieloption.ab0}
+              links={46}
+              faktor={0.62}
+              beschreibung={`${zieloption.bild}, bestes Zeitfenster: ${zieloption.l}`}
+              linien={tage
+                .map((tageswerte, i) => {
+                  const punkte = tageswerte.stunden.map(
+                    (s) => [ms(tageswerte, s.h), zieloption.wert(s)] as [number, number | null],
+                  );
+                  const stunde = tage[i + 1]?.stunden[0];
+                  if (stunde) punkte.push([ms(tage[i + 1], stunde.h), zieloption.wert(stunde)]);
+                  const voll =
+                    zieloption.v === "co2"
+                      ? (data.co2EchtBis?.[tageswerte.datum] ?? -1) >= 0
+                      : data.vollstaendig[tageswerte.datum]?.[zieloption.v] !== false;
+                  return {
+                    id: tageswerte.datum,
+                    label: gross(tagName(tageswerte.datum)),
+                    farbe: zieloption.farbe,
+                    strich: voll ? undefined : "5 4",
+                    punkte: punkte.filter((q): q is [number, number] => q[1] != null),
+                  };
+                })
+                .filter((l) => l.punkte.length > 0)}
+              baender={tage.flatMap((tageswerte) => {
+                const fenster = zieloption.f(tageswerte);
+                return fenster
+                  ? [
+                      {
+                        id: "a",
+                        label: "Zeitfenster",
+                        farbe: zieloption.farbe,
+                        von: ms(tageswerte, fenster.startH),
+                        bis: ms(tageswerte, fenster.wwStartH),
+                      },
+                      {
+                        id: "w",
+                        label: "Warmwasser",
+                        farbe: WP_FARBEN.warmwasser,
+                        von: ms(tageswerte, fenster.wwStartH),
+                        bis: ms(tageswerte, fenster.endH),
+                        deckkraft: 0.45,
+                      },
+                    ]
+                  : [];
+              })}
+            />
+          </div>
+        ))}
+      </div>
+      <Legende eintraege={[{ id: "w", label: "Warmwasser", farbe: WP_FARBEN.warmwasser }]} />
+    </Karte>
+  );
+}
+
+// Karte „Automatisch übernehmen“: welcher Plan abends für morgen eingetragen wird.
+function AutomatischUebernehmen({
+  auto,
+  setzeAuto,
+}: {
+  auto: { modus: string; letzte: string; abStunde: number };
+  setzeAuto: (p: { modus?: string; abStunde?: number }) => Promise<void>;
+}) {
+  return (
+    <Karte
+      titel="Automatisch übernehmen"
+      info={
+        <p>
+          FLUX berechnet abends den Plan für den nächsten Tag und trägt ihn in den Wochenfahrplan ein, sobald alle
+          Prognosen vorliegen. Der laufende Tag bleibt unverändert. Du erhältst eine Benachrichtigung mit Zeiten, Kosten
+          und CO₂. Empfohlen ist 18 Uhr, weil dann die Börsenpreise und eine verlässliche Wetterprognose vorliegen.
+        </p>
+      }
+    >
+      <div className="ui-reihen">
+        <div className="ui-wahlzeile">
+          <div className="ui-schritt-text">
+            <div>Plan für morgen</div>
+            {auto.modus !== "aus" && auto.letzte && (
+              <div className="ui-neben">zuletzt übernommen für {kurz(auto.letzte)}</div>
+            )}
+          </div>
+          <select
+            className="ui-auswahl"
+            aria-label="Automatisch übernehmen"
+            value={auto.modus}
+            onChange={(e) => setzeAuto({ modus: e.target.value })}
+          >
+            <option value="aus">Nicht übernehmen</option>
+            {ZIELE.map((z) => (
+              <option key={z.v} value={z.v}>
+                {z.l}
+              </option>
+            ))}
+            <option value="opt">{GEWICHTET}</option>
+          </select>
+        </div>
+        {auto.modus !== "aus" && (
+          <Zahlwahl
+            label="Frühestens ab"
+            einheit="Uhr"
+            min={1}
+            max={23}
+            wert={auto.abStunde}
+            onChange={(v) => setzeAuto({ abStunde: v })}
+          />
+        )}
+      </div>
+    </Karte>
+  );
+}
+
+// Das Optimierungsmodell zum Nachlesen und Ändern.
+function Rechenmodell({
+  tag,
+  modelltext,
+  plan,
+  setModelltext,
+  rechnet,
+  optimiere,
+}: {
+  tag: TagE;
+  modelltext: string | null;
+  plan: OptPlan;
+  setModelltext: React.Dispatch<React.SetStateAction<string | null>>;
+  rechnet: boolean;
+  optimiere: (lpText?: string) => Promise<void>;
+}) {
+  return (
+    <details className="ui-klapp" style={{ marginTop: 10 }}>
+      <summary>Rechenmodell für {tagName(tag.datum)}</summary>
+      <p className="ui-neben">
+        Optimierungsmodell im LP-Format. Zeilen mit \ sind Kommentare. Ein geändertes Modell ersetzt den Vorschlag
+        dieses Tages, bis neu gerechnet wird.
+      </p>
+      <textarea
+        className="ui-modell"
+        aria-label="Rechenmodell"
+        spellCheck={false}
+        value={modelltext ?? plan.lpModell}
+        onChange={(e) => setModelltext(e.target.value)}
+      />
+      {plan.solverLog && plan.solverStatus !== "Optimal" && (
+        <pre className="ui-modell" style={{ minHeight: 0, overflow: "auto" }}>
+          {plan.solverLog}
+        </pre>
+      )}
+      <div className="ui-reihe">
+        <button
+          type="button"
+          className="ui-btn"
+          disabled={rechnet || modelltext == null}
+          onClick={() => optimiere(modelltext ?? undefined)}
+        >
+          Geändertes Modell rechnen
+        </button>
+        <button type="button" className="ui-btn" disabled={modelltext == null} onClick={() => setModelltext(null)}>
+          Zurücksetzen
+        </button>
+      </div>
+    </details>
+  );
+}
+
+// Wie die Laufzeit entsteht, und die Annahmen dazu.
+function Laufzeitherleitung({
+  data,
+  herleitung,
+  tag,
+  params,
+  setParams,
+  setOpt,
+  laden,
+  tarif,
+  melde,
+}: {
+  data: Daten;
+  herleitung:
+    | {
+        avgTemp: number | null;
+        heizWaerme: number | null;
+        cop: number | null;
+        elektrischKwh: number | null;
+        laufzeitH: number | null;
+      }
+    | undefined;
+  tag: TagE;
+  params: Params;
+  setParams: React.Dispatch<React.SetStateAction<Params | null>>;
+  setOpt: React.Dispatch<React.SetStateAction<Record<string, OptPlan> | null>>;
+  laden: (text: string | null) => void;
+  tarif: string | null;
+  melde: Melden;
+}) {
+  return (
+    <details className="ui-karte ui-klapp">
+      <summary>So entsteht die Laufzeit</summary>
+      <p className="ui-neben">
+        {data.herleitung?.waermeReg?.ausHuelle ? (
+          <>
+            Noch fehlen Messwerte der Wärmepumpe. Der Wärmebedarf kommt deshalb aus der{" "}
+            <a href="#/heizlast">Heizlast</a> deines Hauses.
+          </>
+        ) : (
+          "Wärmebedarf und COP werden aus den bisherigen Messwerten bei der erwarteten Außentemperatur abgeleitet."
+        )}
+      </p>
+      {herleitung && (
+        <Werteliste
+          zeilen={[
+            [
+              `Außentemperatur ${tagName(tag.datum)}, im Mittel`,
+              herleitung.avgTemp != null ? `${zahlText(herleitung.avgTemp, 1)} °C` : "–",
+            ],
+            [
+              "Wärmebedarf der Heizung",
+              herleitung.heizWaerme != null ? `${zahlText(herleitung.heizWaerme, 1)} kWh` : "–",
+            ],
+            ["erwarteter COP", herleitung.cop != null ? zahlText(herleitung.cop, 2) : "–"],
+            [
+              "Strom für Heizung und Warmwasser",
+              herleitung.elektrischKwh != null ? `${zahlText(herleitung.elektrischKwh, 1)} kWh` : "–",
+            ],
+            [
+              `Laufzeit bei ${zahlText(data.herleitung!.leistungKw, 1)} kW`,
+              herleitung.laufzeitH != null ? `${zahlText(herleitung.laufzeitH, 1)} h` : "–",
+            ],
+          ]}
+        />
+      )}
+      <div className="ui-zwischen">Annahmen</div>
+      <div className="ui-reihen">
+        <Zahlwahl
+          label="Strom für Warmwasser je Tag"
+          einheit="kWh"
+          min={0}
+          max={20}
+          schritt={0.1}
+          wert={params.wwOffsetKwh}
+          onChange={(v) => setParams({ ...params, wwOffsetKwh: v })}
+        />
+        <Zahlwahl
+          label="Leistungsaufnahme im Betrieb"
+          einheit="kW"
+          min={0.1}
+          max={20}
+          schritt={0.1}
+          wert={params.leistungKw}
+          onChange={(v) => setParams({ ...params, leistungKw: v })}
+        />
+        <Zahlwahl
+          label="Übergang vom Heizen zum Warmwasser"
+          einheit="min"
+          min={0}
+          max={60}
+          wert={params.ueberlappMin}
+          onChange={(v) => setParams({ ...params, ueberlappMin: v })}
+        />
+      </div>
+      {(["wwOffsetKwh", "leistungKw", "ueberlappMin"] as const).some((k) => params[k] !== data.params[k]) && (
+        <div className="wp-speichern">
+          <span>Geänderte Annahmen sind noch nicht gespeichert.</span>
+          <button
+            type="button"
+            className="ui-btn haupt"
+            onClick={async () => {
+              const r = await sende("api/wp/steuerempfehlung/params", params);
+              if (r.ok) {
+                setOpt(null);
+                laden(tarif);
+                melde({ ok: true, text: "Annahmen gespeichert, Empfehlung wird neu berechnet." });
+              } else {
+                melde({ ok: false, text: `Nicht gespeichert: ${r.error}` });
+              }
+            }}
+          >
+            Speichern
+          </button>
+          <button type="button" className="ui-btn" onClick={() => setParams(data.params)}>
+            Verwerfen
+          </button>
+        </div>
+      )}
+    </details>
+  );
+}
+
+// Wie stark Kosten, CO₂ und Effizienz zählen.
+function Gewichtung({
+  gewichte,
+  gewicht,
+  plan,
+  tag,
+  modelltext,
+  setModelltext,
+  rechnet,
+  optimiere,
+}: {
+  gewichte: Gewichte;
+  gewicht: (p: Partial<Gewichte>) => void;
+  plan: OptPlan | undefined;
+  tag: TagE;
+  modelltext: string | null;
+  setModelltext: React.Dispatch<React.SetStateAction<string | null>>;
+  rechnet: boolean;
+  optimiere: (lpText?: string) => Promise<void>;
+}) {
+  return (
+    <details className="ui-karte ui-klapp">
+      <summary>Gewichtung einstellen</summary>
+      <p className="ui-neben">
+        Gilt für die Variante „Gewichtet“, auch bei der automatischen Übernahme. Ein höherer Wert macht das Ziel
+        wichtiger, 0 lässt es außer Acht.
+      </p>
+      <div className="ui-spalten">
+        <div className="ui-reihen">
+          <Zahlwahl
+            label="Kosten"
+            einheit=""
+            min={0}
+            max={20}
+            schritt={0.5}
+            wert={gewichte.wKosten}
+            onChange={(v) => gewicht({ wKosten: v })}
+          />
+          <Zahlwahl
+            label="CO₂"
+            einheit=""
+            min={0}
+            max={20}
+            schritt={0.5}
+            wert={gewichte.wCo2}
+            onChange={(v) => gewicht({ wCo2: v })}
+          />
+          <Zahlwahl
+            label="Effizienz"
+            neben="hoher COP"
+            einheit=""
+            min={0}
+            max={20}
+            schritt={0.5}
+            wert={gewichte.wEff}
+            onChange={(v) => gewicht({ wEff: v })}
+          />
+        </div>
+        <div className="ui-reihen">
+          <Wahlzeile
+            label="Vergleich"
+            neben={gewichte.norm === "euro" ? "alles in Euro umgerechnet" : "jedes Ziel je Tag von 0 bis 1"}
+            optionen={[
+              { v: "euro", l: "In Euro" },
+              { v: "minmax", l: "Relativ" },
+            ]}
+            wert={gewichte.norm}
+            onChange={(v) => gewicht({ norm: v as "euro" | "minmax" })}
+          />
+          <Zahlwahl
+            label="Läufe je Tag"
+            neben="höchstens"
+            einheit=""
+            min={1}
+            max={3}
+            wert={gewichte.maxBloecke}
+            onChange={(v) => gewicht({ maxBloecke: v })}
+          />
+          <Zahlwahl
+            label="Aufschlag je Start"
+            neben="hält die Zahl der Starts klein"
+            einheit=""
+            min={0}
+            max={5}
+            schritt={0.01}
+            wert={gewichte.taktstrafe}
+            onChange={(v) => gewicht({ taktstrafe: v })}
+          />
+        </div>
+      </div>
+      {plan?.lpModell && (
+        <Rechenmodell
+          tag={tag}
+          modelltext={modelltext}
+          plan={plan}
+          setModelltext={setModelltext}
+          rechnet={rechnet}
+          optimiere={optimiere}
+        />
+      )}
+    </details>
+  );
+}
+
 export function WpEmpfehlung({
   busy,
   uebernehmen,
@@ -471,329 +899,32 @@ export function WpEmpfehlung({
         </div>
       </Karte>
 
-      <Karte
-        titel="Prognosen"
-        zusatz={tage.map((t) => tagName(t.datum)).join(" und ")}
-        rechts={<ChartDownloadButton dateiname="fahrplan-prognosen" />}
-        info={
-          <p>
-            Hinterlegt ist jeweils das beste Zeitfenster, der orange Teil ist für Warmwasser vorgesehen. Gestrichelte
-            Linien sind vorläufig, weil die endgültigen Werte noch fehlen.
-          </p>
-        }
-      >
-        <div className="ui-spalten">
-          {ZIELE.map((zieloption) => (
-            <div key={zieloption.v} data-titel={zieloption.bild}>
-              <div className="ui-zwischen" style={{ margin: "4px 0 2px" }}>
-                {zieloption.bild}
-              </div>
-              <ZeitDiagramm
-                von={von}
-                bis={bis}
-                einheit={zieloption.einheit}
-                nachkommastellen={zieloption.nk}
-                ab0={zieloption.ab0}
-                links={46}
-                faktor={0.62}
-                beschreibung={`${zieloption.bild}, bestes Zeitfenster: ${zieloption.l}`}
-                linien={tage
-                  .map((tageswerte, i) => {
-                    const punkte = tageswerte.stunden.map(
-                      (s) => [ms(tageswerte, s.h), zieloption.wert(s)] as [number, number | null],
-                    );
-                    const stunde = tage[i + 1]?.stunden[0];
-                    if (stunde) punkte.push([ms(tage[i + 1], stunde.h), zieloption.wert(stunde)]);
-                    const voll =
-                      zieloption.v === "co2"
-                        ? (data.co2EchtBis?.[tageswerte.datum] ?? -1) >= 0
-                        : data.vollstaendig[tageswerte.datum]?.[zieloption.v] !== false;
-                    return {
-                      id: tageswerte.datum,
-                      label: gross(tagName(tageswerte.datum)),
-                      farbe: zieloption.farbe,
-                      strich: voll ? undefined : "5 4",
-                      punkte: punkte.filter((q): q is [number, number] => q[1] != null),
-                    };
-                  })
-                  .filter((l) => l.punkte.length > 0)}
-                baender={tage.flatMap((tageswerte) => {
-                  const fenster = zieloption.f(tageswerte);
-                  return fenster
-                    ? [
-                        {
-                          id: "a",
-                          label: "Zeitfenster",
-                          farbe: zieloption.farbe,
-                          von: ms(tageswerte, fenster.startH),
-                          bis: ms(tageswerte, fenster.wwStartH),
-                        },
-                        {
-                          id: "w",
-                          label: "Warmwasser",
-                          farbe: WP_FARBEN.warmwasser,
-                          von: ms(tageswerte, fenster.wwStartH),
-                          bis: ms(tageswerte, fenster.endH),
-                          deckkraft: 0.45,
-                        },
-                      ]
-                    : [];
-                })}
-              />
-            </div>
-          ))}
-        </div>
-        <Legende eintraege={[{ id: "w", label: "Warmwasser", farbe: WP_FARBEN.warmwasser }]} />
-      </Karte>
+      <Prognosen tage={tage} von={von} bis={bis} ms={ms} data={data} />
 
-      {auto && (
-        <Karte
-          titel="Automatisch übernehmen"
-          info={
-            <p>
-              FLUX berechnet abends den Plan für den nächsten Tag und trägt ihn in den Wochenfahrplan ein, sobald alle
-              Prognosen vorliegen. Der laufende Tag bleibt unverändert. Du erhältst eine Benachrichtigung mit Zeiten,
-              Kosten und CO₂. Empfohlen ist 18 Uhr, weil dann die Börsenpreise und eine verlässliche Wetterprognose
-              vorliegen.
-            </p>
-          }
-        >
-          <div className="ui-reihen">
-            <div className="ui-wahlzeile">
-              <div className="ui-schritt-text">
-                <div>Plan für morgen</div>
-                {auto.modus !== "aus" && auto.letzte && (
-                  <div className="ui-neben">zuletzt übernommen für {kurz(auto.letzte)}</div>
-                )}
-              </div>
-              <select
-                className="ui-auswahl"
-                aria-label="Automatisch übernehmen"
-                value={auto.modus}
-                onChange={(e) => setzeAuto({ modus: e.target.value })}
-              >
-                <option value="aus">Nicht übernehmen</option>
-                {ZIELE.map((z) => (
-                  <option key={z.v} value={z.v}>
-                    {z.l}
-                  </option>
-                ))}
-                <option value="opt">{GEWICHTET}</option>
-              </select>
-            </div>
-            {auto.modus !== "aus" && (
-              <Zahlwahl
-                label="Frühestens ab"
-                einheit="Uhr"
-                min={1}
-                max={23}
-                wert={auto.abStunde}
-                onChange={(v) => setzeAuto({ abStunde: v })}
-              />
-            )}
-          </div>
-        </Karte>
-      )}
+      {auto && <AutomatischUebernehmen auto={auto} setzeAuto={setzeAuto} />}
 
-      <details className="ui-karte ui-klapp">
-        <summary>Gewichtung einstellen</summary>
-        <p className="ui-neben">
-          Gilt für die Variante „Gewichtet“, auch bei der automatischen Übernahme. Ein höherer Wert macht das Ziel
-          wichtiger, 0 lässt es außer Acht.
-        </p>
-        <div className="ui-spalten">
-          <div className="ui-reihen">
-            <Zahlwahl
-              label="Kosten"
-              einheit=""
-              min={0}
-              max={20}
-              schritt={0.5}
-              wert={gewichte.wKosten}
-              onChange={(v) => gewicht({ wKosten: v })}
-            />
-            <Zahlwahl
-              label="CO₂"
-              einheit=""
-              min={0}
-              max={20}
-              schritt={0.5}
-              wert={gewichte.wCo2}
-              onChange={(v) => gewicht({ wCo2: v })}
-            />
-            <Zahlwahl
-              label="Effizienz"
-              neben="hoher COP"
-              einheit=""
-              min={0}
-              max={20}
-              schritt={0.5}
-              wert={gewichte.wEff}
-              onChange={(v) => gewicht({ wEff: v })}
-            />
-          </div>
-          <div className="ui-reihen">
-            <Wahlzeile
-              label="Vergleich"
-              neben={gewichte.norm === "euro" ? "alles in Euro umgerechnet" : "jedes Ziel je Tag von 0 bis 1"}
-              optionen={[
-                { v: "euro", l: "In Euro" },
-                { v: "minmax", l: "Relativ" },
-              ]}
-              wert={gewichte.norm}
-              onChange={(v) => gewicht({ norm: v as "euro" | "minmax" })}
-            />
-            <Zahlwahl
-              label="Läufe je Tag"
-              neben="höchstens"
-              einheit=""
-              min={1}
-              max={3}
-              wert={gewichte.maxBloecke}
-              onChange={(v) => gewicht({ maxBloecke: v })}
-            />
-            <Zahlwahl
-              label="Aufschlag je Start"
-              neben="hält die Zahl der Starts klein"
-              einheit=""
-              min={0}
-              max={5}
-              schritt={0.01}
-              wert={gewichte.taktstrafe}
-              onChange={(v) => gewicht({ taktstrafe: v })}
-            />
-          </div>
-        </div>
-        {plan?.lpModell && (
-          <details className="ui-klapp" style={{ marginTop: 10 }}>
-            <summary>Rechenmodell für {tagName(tag.datum)}</summary>
-            <p className="ui-neben">
-              Optimierungsmodell im LP-Format. Zeilen mit \ sind Kommentare. Ein geändertes Modell ersetzt den Vorschlag
-              dieses Tages, bis neu gerechnet wird.
-            </p>
-            <textarea
-              className="ui-modell"
-              aria-label="Rechenmodell"
-              spellCheck={false}
-              value={modelltext ?? plan.lpModell}
-              onChange={(e) => setModelltext(e.target.value)}
-            />
-            {plan.solverLog && plan.solverStatus !== "Optimal" && (
-              <pre className="ui-modell" style={{ minHeight: 0, overflow: "auto" }}>
-                {plan.solverLog}
-              </pre>
-            )}
-            <div className="ui-reihe">
-              <button
-                type="button"
-                className="ui-btn"
-                disabled={rechnet || modelltext == null}
-                onClick={() => optimiere(modelltext ?? undefined)}
-              >
-                Geändertes Modell rechnen
-              </button>
-              <button
-                type="button"
-                className="ui-btn"
-                disabled={modelltext == null}
-                onClick={() => setModelltext(null)}
-              >
-                Zurücksetzen
-              </button>
-            </div>
-          </details>
-        )}
-      </details>
+      <Gewichtung
+        gewichte={gewichte}
+        gewicht={gewicht}
+        plan={plan}
+        tag={tag}
+        modelltext={modelltext}
+        setModelltext={setModelltext}
+        rechnet={rechnet}
+        optimiere={optimiere}
+      />
 
-      <details className="ui-karte ui-klapp">
-        <summary>So entsteht die Laufzeit</summary>
-        <p className="ui-neben">
-          {data.herleitung?.waermeReg?.ausHuelle ? (
-            <>
-              Noch fehlen Messwerte der Wärmepumpe. Der Wärmebedarf kommt deshalb aus der{" "}
-              <a href="#/heizlast">Heizlast</a> deines Hauses.
-            </>
-          ) : (
-            "Wärmebedarf und COP werden aus den bisherigen Messwerten bei der erwarteten Außentemperatur abgeleitet."
-          )}
-        </p>
-        {herleitung && (
-          <Werteliste
-            zeilen={[
-              [
-                `Außentemperatur ${tagName(tag.datum)}, im Mittel`,
-                herleitung.avgTemp != null ? `${zahlText(herleitung.avgTemp, 1)} °C` : "–",
-              ],
-              [
-                "Wärmebedarf der Heizung",
-                herleitung.heizWaerme != null ? `${zahlText(herleitung.heizWaerme, 1)} kWh` : "–",
-              ],
-              ["erwarteter COP", herleitung.cop != null ? zahlText(herleitung.cop, 2) : "–"],
-              [
-                "Strom für Heizung und Warmwasser",
-                herleitung.elektrischKwh != null ? `${zahlText(herleitung.elektrischKwh, 1)} kWh` : "–",
-              ],
-              [
-                `Laufzeit bei ${zahlText(data.herleitung!.leistungKw, 1)} kW`,
-                herleitung.laufzeitH != null ? `${zahlText(herleitung.laufzeitH, 1)} h` : "–",
-              ],
-            ]}
-          />
-        )}
-        <div className="ui-zwischen">Annahmen</div>
-        <div className="ui-reihen">
-          <Zahlwahl
-            label="Strom für Warmwasser je Tag"
-            einheit="kWh"
-            min={0}
-            max={20}
-            schritt={0.1}
-            wert={params.wwOffsetKwh}
-            onChange={(v) => setParams({ ...params, wwOffsetKwh: v })}
-          />
-          <Zahlwahl
-            label="Leistungsaufnahme im Betrieb"
-            einheit="kW"
-            min={0.1}
-            max={20}
-            schritt={0.1}
-            wert={params.leistungKw}
-            onChange={(v) => setParams({ ...params, leistungKw: v })}
-          />
-          <Zahlwahl
-            label="Übergang vom Heizen zum Warmwasser"
-            einheit="min"
-            min={0}
-            max={60}
-            wert={params.ueberlappMin}
-            onChange={(v) => setParams({ ...params, ueberlappMin: v })}
-          />
-        </div>
-        {(["wwOffsetKwh", "leistungKw", "ueberlappMin"] as const).some((k) => params[k] !== data.params[k]) && (
-          <div className="wp-speichern">
-            <span>Geänderte Annahmen sind noch nicht gespeichert.</span>
-            <button
-              type="button"
-              className="ui-btn haupt"
-              onClick={async () => {
-                const r = await sende("api/wp/steuerempfehlung/params", params);
-                if (r.ok) {
-                  setOpt(null);
-                  laden(tarif);
-                  melde({ ok: true, text: "Annahmen gespeichert, Empfehlung wird neu berechnet." });
-                } else {
-                  melde({ ok: false, text: `Nicht gespeichert: ${r.error}` });
-                }
-              }}
-            >
-              Speichern
-            </button>
-            <button type="button" className="ui-btn" onClick={() => setParams(data.params)}>
-              Verwerfen
-            </button>
-          </div>
-        )}
-      </details>
+      <Laufzeitherleitung
+        data={data}
+        herleitung={herleitung}
+        tag={tag}
+        params={params}
+        setParams={setParams}
+        setOpt={setOpt}
+        laden={laden}
+        tarif={tarif}
+        melde={melde}
+      />
     </>
   );
 }

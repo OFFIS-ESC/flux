@@ -103,6 +103,410 @@ function Akku({ soc }: { soc: number }) {
   );
 }
 
+// Ladestand und Zellspannungen je Batteriemodul.
+function Modultabelle({ module }: { module: NonNullable<Speicher["modules"]> }) {
+  return (
+    <div className="ui-tabrahmen">
+      <table className="ui-tab">
+        <thead>
+          <tr>
+            <th scope="col">Modul</th>
+            <th scope="col">Ladestand</th>
+            <th scope="col">Zelle min.</th>
+            <th scope="col">Zelle max.</th>
+            <th scope="col">Abstand</th>
+          </tr>
+        </thead>
+        <tbody>
+          {module.map((modul) => (
+            <tr key={modul.index}>
+              <th scope="row">{modul.index}</th>
+              <td>{modul.soc != null ? `${zahlText(modul.soc, 1)} %` : "–"}</td>
+              <td>{modul.cellMinV != null ? `${zahlText(modul.cellMinV, 3)} V` : "–"}</td>
+              <td>{modul.cellMaxV != null ? `${zahlText(modul.cellMaxV, 3)} V` : "–"}</td>
+              <td className={modul.imbalanceV != null && modul.imbalanceV >= 0.05 ? "ui-schlecht" : ""}>
+                {modul.imbalanceV != null ? `${zahlText(modul.imbalanceV * 1000, 0)} mV` : "–"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// Bedienung eines Speichers, je nach Anbindung.
+function SpeicherSteuerung({
+  speicher,
+  busy,
+  power,
+  setPower,
+  ziel,
+  setZiel,
+  sende,
+  udpDauer,
+  setUdpDauer,
+}: {
+  speicher: Speicher;
+  busy: string | null;
+  power: Record<string, number>;
+  setPower: React.Dispatch<React.SetStateAction<Record<string, number>>>;
+  ziel: Record<string, number>;
+  setZiel: React.Dispatch<React.SetStateAction<Record<string, number>>>;
+  sende: (id: string, pfad: string, body: Record<string, unknown>, gut: string) => Promise<void>;
+  udpDauer: number;
+  setUdpDauer: React.Dispatch<React.SetStateAction<number>>;
+}) {
+  const id = speicher.sourceId;
+  const beschaeftigt = busy === id;
+  const leistungswert = power[id] ?? (speicher.control === "zendure" ? 300 : 800);
+  const leistung = (
+    <Zahlwahl
+      label="Leistung"
+      wert={leistungswert}
+      einheit="W"
+      min={0}
+      max={5000}
+      schritt={100}
+      onChange={(v) => setPower((x) => ({ ...x, [id]: v }))}
+    />
+  );
+
+  if (speicher.control === "modbus") {
+    const zielLadestand = ziel[id] ?? speicher.chargeToSoc ?? 90;
+    const NAMEN = { none: "Automatik", charge: "Laden", discharge: "Entladen" } as const;
+    type M = keyof typeof NAMEN;
+    const akt: M | undefined =
+      speicher.forceMode == null
+        ? undefined
+        : speicher.forceMode === 1
+          ? "charge"
+          : speicher.forceMode === 2
+            ? "discharge"
+            : "none";
+
+    return (
+      <>
+        {leistung}
+        <Zahlwahl
+          label="Ziel beim Laden"
+          wert={zielLadestand}
+          einheit="%"
+          min={0}
+          max={100}
+          schritt={5}
+          onChange={(v) => setZiel((x) => ({ ...x, [id]: v }))}
+        />
+        <div className="ui-zwischen">Betrieb{akt == null && " (aktueller Stand nicht bekannt)"}</div>
+        <Umschalter
+          breit
+          label="Betrieb"
+          disabled={beschaeftigt}
+          wert={akt}
+          optionen={(Object.keys(NAMEN) as M[]).map((v) => ({ v, l: NAMEN[v] }))}
+          onChange={(mode) =>
+            sende(
+              id,
+              "api/acspeicher/modbus/force",
+              {
+                sourceId: id,
+                mode,
+                ...(mode !== "none" ? { powerW: leistungswert } : {}),
+                ...(mode === "charge" ? { toSoc: zielLadestand } : {}),
+              },
+              mode === "none"
+                ? "Automatik ist aktiv."
+                : mode === "charge"
+                  ? `Laden mit ${leistungswert} W bis ${zielLadestand} % gesetzt.`
+                  : `Entladen mit ${leistungswert} W gesetzt.`,
+            )
+          }
+        />
+        <div className="ui-zwischen">Notstromfunktion (Backup)</div>
+        <Umschalter
+          breit
+          label="Notstromfunktion"
+          disabled={beschaeftigt}
+          wert={speicher.backup == null ? undefined : speicher.backup ? "an" : "aus"}
+          optionen={[
+            { v: "aus", l: "Aus" },
+            { v: "an", l: "An" },
+          ]}
+          onChange={(v) =>
+            sende(id, "api/acspeicher/modbus/backup", { sourceId: id, on: v === "an" }, `Notstromfunktion ist ${v}.`)
+          }
+        />
+      </>
+    );
+  }
+
+  if (speicher.control === "zendure") {
+    return (
+      <>
+        {leistung}
+        <div className="ui-reihe" style={{ marginTop: 10 }}>
+          {(
+            [
+              ["charge", "Laden"],
+              ["discharge", "Entladen"],
+              ["idle", "Ruhe"],
+            ] as const
+          ).map(([mode, beschriftung]) => (
+            <button
+              key={mode}
+              type="button"
+              className="ui-btn"
+              disabled={beschaeftigt}
+              onClick={() =>
+                sende(
+                  id,
+                  "api/acspeicher/zendure/mode",
+                  { sourceId: id, mode, ...(mode !== "idle" ? { powerW: leistungswert } : {}) },
+                  `${beschriftung} gesetzt.`,
+                )
+              }
+            >
+              {beschriftung}
+            </button>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  if (speicher.control === "udp") {
+    const modus = (mode: string, w?: number) =>
+      sende(
+        id,
+        "api/marstek/mode",
+        { mode, ...(w != null ? { power: w, durationS: udpDauer * 60 } : {}) },
+        w == null
+          ? `Modus ${mode} gesetzt.`
+          : `${w < 0 ? "Laden" : "Entladen"} mit ${Math.abs(w)} W für ${udpDauer} Minuten gesetzt.`,
+      );
+
+    return (
+      <>
+        <div className="ui-zwischen" style={{ marginTop: 0 }}>
+          Modus
+        </div>
+        <Umschalter
+          breit
+          label="Modus"
+          disabled={beschaeftigt}
+          wert={speicher.mode ?? undefined}
+          optionen={[
+            { v: "Auto", l: "Auto" },
+            { v: "AI", l: "AI" },
+            { v: "Manual", l: "Manuell" },
+          ]}
+          onChange={(m) =>
+            m === "Manual"
+              ? sende(id, "api/marstek/mode", { mode: m, power: 0 }, "Modus Manuell mit 0 W gesetzt.")
+              : modus(m)
+          }
+        />
+        <div style={{ marginTop: 10 }}>
+          {leistung}
+          <Zahlwahl label="Dauer" wert={udpDauer} einheit="min" min={0} max={1440} schritt={5} onChange={setUdpDauer} />
+        </div>
+        <div className="ui-reihe" style={{ marginTop: 10 }}>
+          <button
+            type="button"
+            className="ui-btn"
+            disabled={beschaeftigt}
+            onClick={() => modus("Passive", -leistungswert)}
+          >
+            Laden starten
+          </button>
+          <button
+            type="button"
+            className="ui-btn"
+            disabled={beschaeftigt}
+            onClick={() => modus("Passive", leistungswert)}
+          >
+            Entladen starten
+          </button>
+        </div>
+      </>
+    );
+  }
+
+  return null;
+}
+
+// Karte eines AC-Speichers mit Messwerten, Bedienung und Modulen.
+function AcSpeicher({
+  speicher,
+  i,
+  steuerung,
+  kopf,
+  hoch,
+  schalter,
+  meldung,
+}: {
+  speicher: Speicher;
+  i: number;
+  steuerung: (speicher: Speicher) => ReactNode;
+  kopf: (kz: string | undefined, label: string) => string;
+  hoch: (art: "ac" | "dc", i: number, label: string) => false | React.JSX.Element;
+  schalter: (id: string, label: string, quelle: string, kanal: number, zustand: boolean | null) => React.JSX.Element;
+  meldung: (id: string) => React.JSX.Element;
+}) {
+  const felder =
+    speicher.connection === "udp"
+      ? [
+          {
+            label: "Batterieleistung",
+            value:
+              speicher.batPowerW == null
+                ? "–"
+                : `${zahl(Math.abs(speicher.batPowerW))} W, ${speicher.batPowerW > 5 ? "lädt" : speicher.batPowerW < -5 ? "entlädt" : "Ruhe"}`,
+          },
+          { label: "Netzleistung", value: speicher.ongridPowerW ?? NaN, unit: "W" as string | undefined },
+          { label: "PV-Leistung", value: speicher.pvPowerW ?? NaN, unit: "W" },
+          { label: "Temperatur", value: speicher.tempC ?? NaN, unit: "°C" },
+          { label: "Betriebsmodus", value: speicher.mode ?? "–" },
+        ]
+      : (speicher.fields ?? []);
+
+  const soc = speicher.connection === "udp" ? speicher.soc : speicher.values?.soc;
+  const inhalt = steuerung(speicher);
+  return (
+    <Karte
+      titel={kopf(speicher.kuerzel, speicher.label)}
+      rechts={
+        <>
+          <span className={`ui-marke${speicher.online === false ? "" : " an"}`}>
+            {speicher.online === false ? "nicht erreichbar" : "erreichbar"}
+          </span>
+          {hoch("ac", i, speicher.label)}
+        </>
+      }
+    >
+      <div className="ui-spalten">
+        <div>
+          {speicher.online === false ? (
+            <p className="ui-fehler">Der Speicher antwortet nicht{speicher.error ? ` (${speicher.error})` : ""}.</p>
+          ) : (
+            <>
+              {soc != null && <Akku soc={soc} />}
+              <Werteliste
+                zeilen={felder.filter((f) => !("soc" in f && f.soc)).map((f) => [f.label, wertText(f.value, f.unit)])}
+              />
+            </>
+          )}
+          {speicher.device && (
+            <p className="ui-neben" style={{ marginTop: 8 }}>
+              {speicher.device.model ?? "Modell unbekannt"}, Firmware {speicher.device.firmware ?? "unbekannt"}, IP{" "}
+              {speicher.device.ip ?? "unbekannt"}
+            </p>
+          )}
+        </div>
+        <Sperre ab="bedienen">
+          {speicher.switchable &&
+            schalter(
+              speicher.sourceId,
+              "Ausgang",
+              speicher.switchSourceId ?? speicher.sourceId,
+              speicher.switchChannel ?? 0,
+              speicher.switchState ?? null,
+            )}
+          {inhalt}
+          {speicher.control === "none" && !speicher.switchable && (
+            <p className="ui-neben">Über {speicher.connection.toUpperCase()} nur zum Ablesen angebunden.</p>
+          )}
+          {meldung(speicher.sourceId)}
+        </Sperre>
+      </div>
+      {speicher.modules && speicher.modules.length > 0 && (
+        <>
+          <h4 className="ui-zwischentitel">Batteriemodule</h4>
+          <Modultabelle module={speicher.modules} />
+        </>
+      )}
+      {speicher.raw && speicher.raw.length > 0 && (
+        <details className="ui-klapp" style={{ marginTop: 10 }}>
+          <summary>Alle ausgelesenen Werte</summary>
+          <Werteliste zweispaltig zeilen={speicher.raw.map((f) => [f.label, wertText(f.value, f.unit)])} />
+        </details>
+      )}
+    </Karte>
+  );
+}
+
+// Karte eines DC-Speichers mit den Werten der verknüpften Quellen.
+function DcSpeicherKarte({
+  speicher,
+  i,
+  kopf,
+  hoch,
+  schalter,
+  meldung,
+}: {
+  speicher: DcSpeicher;
+  i: number;
+  kopf: (kz: string | undefined, label: string) => string;
+  hoch: (art: "ac" | "dc", i: number, label: string) => false | React.JSX.Element;
+  schalter: (id: string, label: string, quelle: string, kanal: number, zustand: boolean | null) => React.JSX.Element;
+  meldung: (id: string) => React.JSX.Element;
+}) {
+  return (
+    <Karte
+      titel={kopf(speicher.kuerzel, speicher.label)}
+      rechts={
+        <>
+          <span className={`ui-marke${speicher.online ? " an" : ""}`}>
+            {speicher.online ? "Daten aktuell" : "keine Daten"}
+          </span>
+          {hoch("dc", i, speicher.label)}
+        </>
+      }
+    >
+      {!speicher.online && <p className="ui-fehler">Die verknüpften Quellen liefern keine aktuellen Werte.</p>}
+      <div className="ui-spalten">
+        <div>
+          {speicher.soc != null && <Akku soc={speicher.soc} />}
+          <Werteliste
+            zeilen={[
+              [
+                <>Ladeleistung{speicher.linkedPv && <div className="ui-neben">{speicher.linkedPv.label}</div>}</>,
+                `${zahl(speicher.ladeW)} W`,
+              ],
+              [
+                <>
+                  Entladeleistung
+                  {speicher.linkedBatteryOut && <div className="ui-neben">{speicher.linkedBatteryOut.label}</div>}
+                </>,
+                `${zahl(speicher.entladeW == null ? null : Math.abs(speicher.entladeW))} W`,
+              ],
+            ]}
+          />
+        </div>
+        <div>
+          {speicher.switches.map((s) => schalter(speicher.id, s.label, s.id, s.channel, s.state ?? null))}
+          {meldung(speicher.id)}
+        </div>
+      </div>
+      {speicher.fields.length > 0 && (
+        <details className="ui-klapp" style={{ marginTop: 10 }}>
+          <summary>Messwerte der verknüpften Quellen</summary>
+          <Werteliste
+            zweispaltig
+            zeilen={speicher.fields.map((f) => [
+              <>
+                {f.label}
+                {f.from && <div className="ui-neben">{f.from}</div>}
+              </>,
+              wertText(f.value, f.unit),
+            ])}
+          />
+        </details>
+      )}
+    </Karte>
+  );
+}
+
 export function AcSpeicherPage() {
   const [list, setList] = useState<Speicher[] | null>(null);
   const [dcSpeicher, setDcSpeicher] = useState<DcSpeicher[]>([]);
@@ -270,192 +674,19 @@ export function AcSpeicherPage() {
     </div>
   );
 
-  const steuerung = (speicher: Speicher): ReactNode => {
-    const id = speicher.sourceId;
-    const beschaeftigt = busy === id;
-    const leistungswert = power[id] ?? (speicher.control === "zendure" ? 300 : 800);
-    const leistung = (
-      <Zahlwahl
-        label="Leistung"
-        wert={leistungswert}
-        einheit="W"
-        min={0}
-        max={5000}
-        schritt={100}
-        onChange={(v) => setPower((x) => ({ ...x, [id]: v }))}
-      />
-    );
-
-    if (speicher.control === "modbus") {
-      const zielLadestand = ziel[id] ?? speicher.chargeToSoc ?? 90;
-      const NAMEN = { none: "Automatik", charge: "Laden", discharge: "Entladen" } as const;
-      type M = keyof typeof NAMEN;
-      const akt: M | undefined =
-        speicher.forceMode == null
-          ? undefined
-          : speicher.forceMode === 1
-            ? "charge"
-            : speicher.forceMode === 2
-              ? "discharge"
-              : "none";
-
-      return (
-        <>
-          {leistung}
-          <Zahlwahl
-            label="Ziel beim Laden"
-            wert={zielLadestand}
-            einheit="%"
-            min={0}
-            max={100}
-            schritt={5}
-            onChange={(v) => setZiel((x) => ({ ...x, [id]: v }))}
-          />
-          <div className="ui-zwischen">Betrieb{akt == null && " (aktueller Stand nicht bekannt)"}</div>
-          <Umschalter
-            breit
-            label="Betrieb"
-            disabled={beschaeftigt}
-            wert={akt}
-            optionen={(Object.keys(NAMEN) as M[]).map((v) => ({ v, l: NAMEN[v] }))}
-            onChange={(mode) =>
-              sende(
-                id,
-                "api/acspeicher/modbus/force",
-                {
-                  sourceId: id,
-                  mode,
-                  ...(mode !== "none" ? { powerW: leistungswert } : {}),
-                  ...(mode === "charge" ? { toSoc: zielLadestand } : {}),
-                },
-                mode === "none"
-                  ? "Automatik ist aktiv."
-                  : mode === "charge"
-                    ? `Laden mit ${leistungswert} W bis ${zielLadestand} % gesetzt.`
-                    : `Entladen mit ${leistungswert} W gesetzt.`,
-              )
-            }
-          />
-          <div className="ui-zwischen">Notstromfunktion (Backup)</div>
-          <Umschalter
-            breit
-            label="Notstromfunktion"
-            disabled={beschaeftigt}
-            wert={speicher.backup == null ? undefined : speicher.backup ? "an" : "aus"}
-            optionen={[
-              { v: "aus", l: "Aus" },
-              { v: "an", l: "An" },
-            ]}
-            onChange={(v) =>
-              sende(id, "api/acspeicher/modbus/backup", { sourceId: id, on: v === "an" }, `Notstromfunktion ist ${v}.`)
-            }
-          />
-        </>
-      );
-    }
-
-    if (speicher.control === "zendure") {
-      return (
-        <>
-          {leistung}
-          <div className="ui-reihe" style={{ marginTop: 10 }}>
-            {(
-              [
-                ["charge", "Laden"],
-                ["discharge", "Entladen"],
-                ["idle", "Ruhe"],
-              ] as const
-            ).map(([mode, beschriftung]) => (
-              <button
-                key={mode}
-                type="button"
-                className="ui-btn"
-                disabled={beschaeftigt}
-                onClick={() =>
-                  sende(
-                    id,
-                    "api/acspeicher/zendure/mode",
-                    { sourceId: id, mode, ...(mode !== "idle" ? { powerW: leistungswert } : {}) },
-                    `${beschriftung} gesetzt.`,
-                  )
-                }
-              >
-                {beschriftung}
-              </button>
-            ))}
-          </div>
-        </>
-      );
-    }
-
-    if (speicher.control === "udp") {
-      const modus = (mode: string, w?: number) =>
-        sende(
-          id,
-          "api/marstek/mode",
-          { mode, ...(w != null ? { power: w, durationS: udpDauer * 60 } : {}) },
-          w == null
-            ? `Modus ${mode} gesetzt.`
-            : `${w < 0 ? "Laden" : "Entladen"} mit ${Math.abs(w)} W für ${udpDauer} Minuten gesetzt.`,
-        );
-
-      return (
-        <>
-          <div className="ui-zwischen" style={{ marginTop: 0 }}>
-            Modus
-          </div>
-          <Umschalter
-            breit
-            label="Modus"
-            disabled={beschaeftigt}
-            wert={speicher.mode ?? undefined}
-            optionen={[
-              { v: "Auto", l: "Auto" },
-              { v: "AI", l: "AI" },
-              { v: "Manual", l: "Manuell" },
-            ]}
-            onChange={(m) =>
-              m === "Manual"
-                ? sende(id, "api/marstek/mode", { mode: m, power: 0 }, "Modus Manuell mit 0 W gesetzt.")
-                : modus(m)
-            }
-          />
-          <div style={{ marginTop: 10 }}>
-            {leistung}
-            <Zahlwahl
-              label="Dauer"
-              wert={udpDauer}
-              einheit="min"
-              min={0}
-              max={1440}
-              schritt={5}
-              onChange={setUdpDauer}
-            />
-          </div>
-          <div className="ui-reihe" style={{ marginTop: 10 }}>
-            <button
-              type="button"
-              className="ui-btn"
-              disabled={beschaeftigt}
-              onClick={() => modus("Passive", -leistungswert)}
-            >
-              Laden starten
-            </button>
-            <button
-              type="button"
-              className="ui-btn"
-              disabled={beschaeftigt}
-              onClick={() => modus("Passive", leistungswert)}
-            >
-              Entladen starten
-            </button>
-          </div>
-        </>
-      );
-    }
-
-    return null;
-  };
+  const steuerung = (speicher: Speicher): ReactNode => (
+    <SpeicherSteuerung
+      speicher={speicher}
+      busy={busy}
+      power={power}
+      setPower={setPower}
+      ziel={ziel}
+      setZiel={setZiel}
+      sende={sende}
+      udpDauer={udpDauer}
+      setUdpDauer={setUdpDauer}
+    />
+  );
 
   const mehrere = (list?.length ?? 0) > 1 || dcSpeicher.length > 1;
   const kopf = (kz: string | undefined, label: string) => (kz ? `${kz}: ${label}` : label);
@@ -488,173 +719,29 @@ export function AcSpeicherPage() {
         )
       )}
 
-      {(list ?? []).map((speicher, i) => {
-        const felder =
-          speicher.connection === "udp"
-            ? [
-                {
-                  label: "Batterieleistung",
-                  value:
-                    speicher.batPowerW == null
-                      ? "–"
-                      : `${zahl(Math.abs(speicher.batPowerW))} W, ${speicher.batPowerW > 5 ? "lädt" : speicher.batPowerW < -5 ? "entlädt" : "Ruhe"}`,
-                },
-                { label: "Netzleistung", value: speicher.ongridPowerW ?? NaN, unit: "W" as string | undefined },
-                { label: "PV-Leistung", value: speicher.pvPowerW ?? NaN, unit: "W" },
-                { label: "Temperatur", value: speicher.tempC ?? NaN, unit: "°C" },
-                { label: "Betriebsmodus", value: speicher.mode ?? "–" },
-              ]
-            : (speicher.fields ?? []);
-
-        const soc = speicher.connection === "udp" ? speicher.soc : speicher.values?.soc;
-        const inhalt = steuerung(speicher);
-        return (
-          <Karte
-            key={speicher.sourceId}
-            titel={kopf(speicher.kuerzel, speicher.label)}
-            rechts={
-              <>
-                <span className={`ui-marke${speicher.online === false ? "" : " an"}`}>
-                  {speicher.online === false ? "nicht erreichbar" : "erreichbar"}
-                </span>
-                {hoch("ac", i, speicher.label)}
-              </>
-            }
-          >
-            <div className="ui-spalten">
-              <div>
-                {speicher.online === false ? (
-                  <p className="ui-fehler">
-                    Der Speicher antwortet nicht{speicher.error ? ` (${speicher.error})` : ""}.
-                  </p>
-                ) : (
-                  <>
-                    {soc != null && <Akku soc={soc} />}
-                    <Werteliste
-                      zeilen={felder
-                        .filter((f) => !("soc" in f && f.soc))
-                        .map((f) => [f.label, wertText(f.value, f.unit)])}
-                    />
-                  </>
-                )}
-                {speicher.device && (
-                  <p className="ui-neben" style={{ marginTop: 8 }}>
-                    {speicher.device.model ?? "Modell unbekannt"}, Firmware {speicher.device.firmware ?? "unbekannt"},
-                    IP {speicher.device.ip ?? "unbekannt"}
-                  </p>
-                )}
-              </div>
-              <Sperre ab="bedienen">
-                {speicher.switchable &&
-                  schalter(
-                    speicher.sourceId,
-                    "Ausgang",
-                    speicher.switchSourceId ?? speicher.sourceId,
-                    speicher.switchChannel ?? 0,
-                    speicher.switchState ?? null,
-                  )}
-                {inhalt}
-                {speicher.control === "none" && !speicher.switchable && (
-                  <p className="ui-neben">Über {speicher.connection.toUpperCase()} nur zum Ablesen angebunden.</p>
-                )}
-                {meldung(speicher.sourceId)}
-              </Sperre>
-            </div>
-            {speicher.modules && speicher.modules.length > 0 && (
-              <>
-                <h4 className="ui-zwischentitel">Batteriemodule</h4>
-                <div className="ui-tabrahmen">
-                  <table className="ui-tab">
-                    <thead>
-                      <tr>
-                        <th scope="col">Modul</th>
-                        <th scope="col">Ladestand</th>
-                        <th scope="col">Zelle min.</th>
-                        <th scope="col">Zelle max.</th>
-                        <th scope="col">Abstand</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {speicher.modules.map((modul) => (
-                        <tr key={modul.index}>
-                          <th scope="row">{modul.index}</th>
-                          <td>{modul.soc != null ? `${zahlText(modul.soc, 1)} %` : "–"}</td>
-                          <td>{modul.cellMinV != null ? `${zahlText(modul.cellMinV, 3)} V` : "–"}</td>
-                          <td>{modul.cellMaxV != null ? `${zahlText(modul.cellMaxV, 3)} V` : "–"}</td>
-                          <td className={modul.imbalanceV != null && modul.imbalanceV >= 0.05 ? "ui-schlecht" : ""}>
-                            {modul.imbalanceV != null ? `${zahlText(modul.imbalanceV * 1000, 0)} mV` : "–"}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-            {speicher.raw && speicher.raw.length > 0 && (
-              <details className="ui-klapp" style={{ marginTop: 10 }}>
-                <summary>Alle ausgelesenen Werte</summary>
-                <Werteliste zweispaltig zeilen={speicher.raw.map((f) => [f.label, wertText(f.value, f.unit)])} />
-              </details>
-            )}
-          </Karte>
-        );
-      })}
+      {(list ?? []).map((speicher, i) => (
+        <AcSpeicher
+          key={speicher.sourceId}
+          speicher={speicher}
+          i={i}
+          steuerung={steuerung}
+          kopf={kopf}
+          hoch={hoch}
+          schalter={schalter}
+          meldung={meldung}
+        />
+      ))}
 
       {dcSpeicher.map((speicher, i) => (
-        <Karte
+        <DcSpeicherKarte
           key={speicher.id}
-          titel={kopf(speicher.kuerzel, speicher.label)}
-          rechts={
-            <>
-              <span className={`ui-marke${speicher.online ? " an" : ""}`}>
-                {speicher.online ? "Daten aktuell" : "keine Daten"}
-              </span>
-              {hoch("dc", i, speicher.label)}
-            </>
-          }
-        >
-          {!speicher.online && <p className="ui-fehler">Die verknüpften Quellen liefern keine aktuellen Werte.</p>}
-          <div className="ui-spalten">
-            <div>
-              {speicher.soc != null && <Akku soc={speicher.soc} />}
-              <Werteliste
-                zeilen={[
-                  [
-                    <>Ladeleistung{speicher.linkedPv && <div className="ui-neben">{speicher.linkedPv.label}</div>}</>,
-                    `${zahl(speicher.ladeW)} W`,
-                  ],
-                  [
-                    <>
-                      Entladeleistung
-                      {speicher.linkedBatteryOut && <div className="ui-neben">{speicher.linkedBatteryOut.label}</div>}
-                    </>,
-                    `${zahl(speicher.entladeW == null ? null : Math.abs(speicher.entladeW))} W`,
-                  ],
-                ]}
-              />
-            </div>
-            <div>
-              {speicher.switches.map((s) => schalter(speicher.id, s.label, s.id, s.channel, s.state ?? null))}
-              {meldung(speicher.id)}
-            </div>
-          </div>
-          {speicher.fields.length > 0 && (
-            <details className="ui-klapp" style={{ marginTop: 10 }}>
-              <summary>Messwerte der verknüpften Quellen</summary>
-              <Werteliste
-                zweispaltig
-                zeilen={speicher.fields.map((f) => [
-                  <>
-                    {f.label}
-                    {f.from && <div className="ui-neben">{f.from}</div>}
-                  </>,
-                  wertText(f.value, f.unit),
-                ])}
-              />
-            </details>
-          )}
-        </Karte>
+          speicher={speicher}
+          i={i}
+          kopf={kopf}
+          hoch={hoch}
+          schalter={schalter}
+          meldung={meldung}
+        />
       ))}
 
       {mehrere && (

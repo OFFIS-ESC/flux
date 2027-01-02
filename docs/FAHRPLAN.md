@@ -17,7 +17,7 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [x] Ein Gerät als Baustein: ein Ordner und zwei Einträge, siehe [Neues Gerät in 30 Minuten](NEUES_GERAET.md)
 - [x] Klimaanlage und Saugroboter als Baustein
 - [x] Die acht größten Funktionen aufteilen
-- [ ] Die übrigen Funktionen über 400 Zeilen aufteilen
+- [x] Die übrigen Funktionen über 400 Zeilen aufteilen, ein Test verhindert neue
 - [x] Genauere Typen für Messwerte und Ladeplaner
 - [ ] Übrige `any` durch genaue Typen ersetzen, ein Test zählt sie
 - [x] Automatische Tests der Oberfläche im Browser

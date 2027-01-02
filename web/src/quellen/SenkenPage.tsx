@@ -220,6 +220,248 @@ function Formel({
   );
 }
 
+// Einstellungen eines nachgebildeten Zählers und seine aktuellen Werte.
+function Zaehler({
+  senke,
+  setze,
+  daten,
+  optionen,
+  entwurf,
+  lade,
+  busy,
+  sofort,
+}: {
+  senke: Senke;
+  setze: (id: string, p: Partial<Senke>) => void;
+  daten: Daten | null;
+  optionen: (q: Daten["netzQuellen"], akt: string) => Array<[string, string]>;
+  entwurf: Senke[] | null;
+  lade: () => Promise<void>;
+  busy: boolean;
+  sofort: (pfad: string, einschalten: boolean, text: string) => Promise<void>;
+}) {
+  const set = (p: Partial<Senke>) => setze(senke.id, p);
+  const live = daten?.status.find((x) => x.id === senke.id);
+  const gespeicherte = daten?.sinks.find((x) => x.id === senke.id);
+  const zahl = (f: "maxPowerW" | "maxPower42cW" | "targetOffsetW" | "ctFadeStepW") => (v: number | "") => {
+    if (v !== "") set({ [f]: v });
+  };
+
+  return (
+    <>
+      {live && (
+        <Kennzahlen>
+          <Kennzahl label="Vorgabe an den Speicher" wert={watt(live.outputPowerW)} />
+          <Kennzahl label="davon Haus" wert={watt(live.eigenBezugW)} />
+          <Kennzahl label="davon Abnehmer und weitere" wert={watt(live.abnehmerBezugW)} />
+        </Kennzahlen>
+      )}
+      <h4 className="ui-zwischentitel">Vorgabe</h4>
+      <Formular>
+        <WahlFeld
+          label="Hauszähler"
+          wert={senke.baseSourceId}
+          optionen={optionen(daten?.netzQuellen ?? [], senke.baseSourceId)}
+          onChange={(baseSourceId) => set({ baseSourceId })}
+        />
+        <ZahlFeld
+          label="Anteil am Hausverbrauch"
+          wert={senke.baseFactor}
+          hinweis="1 = ganz, 0,5 = halb"
+          onChange={(v) => {
+            if (v !== "") set({ baseFactor: v });
+          }}
+        />
+        <ZahlFeld
+          label="Höchste Leistung"
+          einheit="W"
+          min={0}
+          wert={senke.maxPowerW}
+          hinweis="0 = keine Grenze"
+          onChange={zahl("maxPowerW")}
+        />
+        {senke.include42c && (
+          <ZahlFeld
+            label="Höchstens für Abnehmer"
+            einheit="W"
+            min={0}
+            wert={senke.maxPower42cW ?? 0}
+            hinweis="über den Hausverbrauch hinaus, 0 = keine Grenze"
+            onChange={zahl("maxPower42cW")}
+          />
+        )}
+      </Formular>
+      <Haken
+        aktiv={senke.include42c}
+        label="Bedarf der Abnehmer im Energy Sharing (§ 42c) mitversorgen"
+        onChange={(include42c) => set({ include42c })}
+      />
+      <details className="qu-mehr" open={senke.offsets?.length > 0 || !!senke.formula?.trim() || undefined}>
+        <summary>Weitere Quellen und Formel</summary>
+        {(senke.offsets ?? []).map((versatz, i) => {
+          const bearbeite = (p: Partial<typeof versatz>) =>
+            set({ offsets: senke.offsets.map((x, k) => (k === i ? { ...x, ...p } : x)) });
+
+          return (
+            <div key={i} className="lp-teil">
+              <Formular>
+                <WahlFeld
+                  label="Quelle"
+                  wert={versatz.sourceId}
+                  optionen={optionen(daten?.alleQuellen ?? [], versatz.sourceId)}
+                  onChange={(sourceId) => bearbeite({ sourceId })}
+                />
+                <ZahlFeld
+                  label="Faktor"
+                  wert={versatz.factor}
+                  onChange={(v) => {
+                    if (v !== "") bearbeite({ factor: v });
+                  }}
+                />
+              </Formular>
+              <div className="ui-reihe">
+                <Haken
+                  aktiv={versatz.onlyPositive}
+                  label="nur Bezug zählen"
+                  onChange={(onlyPositive) => bearbeite({ onlyPositive })}
+                />
+                <button
+                  type="button"
+                  className="ui-btn"
+                  onClick={() => set({ offsets: senke.offsets.filter((_, k) => k !== i) })}
+                >
+                  Entfernen
+                </button>
+              </div>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          className="ui-btn"
+          style={{ marginTop: 8 }}
+          onClick={() =>
+            set({
+              offsets: [
+                ...(senke.offsets ?? []),
+                { sourceId: daten?.alleQuellen[0]?.id ?? "", factor: 1, onlyPositive: true },
+              ],
+            })
+          }
+        >
+          Quelle hinzufügen
+        </button>
+        <Formel senke={senke} set={set} variablen={daten?.formulaVariables ?? []} />
+      </details>
+      <h4 className="ui-zwischentitel">Nachgebildeter Zähler</h4>
+      <Formular>
+        <WahlFeld
+          label="Gerät"
+          wert={senke.emulatedMeter ?? "pro3em"}
+          optionen={ZAEHLER}
+          onChange={(emulatedMeter) => set({ emulatedMeter })}
+        />
+        {istCt(senke) && (
+          <>
+            <ZahlFeld
+              label="Zielwert am Netz"
+              einheit="W"
+              wert={senke.targetOffsetW ?? 0}
+              hinweis="negativ = leicht einspeisen"
+              onChange={zahl("targetOffsetW")}
+            />
+            <TextFeld
+              label="MAC-Adresse des Zählers"
+              wert={senke.ctMac ?? ""}
+              platzhalter="020000000001"
+              onChange={(ctMac) => set({ ctMac })}
+            />
+          </>
+        )}
+      </Formular>
+      {!istCt(senke) ? (
+        <Haken
+          aktiv={senke.useDiscovery}
+          label={
+            <>
+              Vom Speicher im Netz finden lassen
+              <span className="ui-neben" style={{ display: "block" }}>
+                Wähle in der App des Speichers denselben Zählertyp. Mehrere Senken müssen unterschiedliche Typen
+                nachbilden, ebenso ein echter Shelly am selben Speicher.
+              </span>
+            </>
+          }
+          onChange={(useDiscovery) => set({ useDiscovery })}
+        />
+      ) : (
+        <>
+          <Haken
+            aktiv={senke.ctAlternierendeEntladung === true}
+            label={
+              <>
+                Speicher nacheinander entladen
+                <span className="ui-neben" style={{ display: "block" }}>
+                  Zuerst entlädt der vollste Speicher bis zur nächsten Stufe (75, 50, 25, 12 %), dann der nächste. Das
+                  senkt Verluste bei kleiner Leistung. Reicht er nicht aus, helfen die anderen mit.
+                </span>
+              </>
+            }
+            onChange={(ctAlternierendeEntladung) => set({ ctAlternierendeEntladung })}
+          />
+          <Anmeldung
+            senke={senke}
+            onMac={(mac) => {
+              if (mac && entwurf) set({ ctMac: mac });
+              lade();
+            }}
+          />
+          {gespeicherte?.enabled && (
+            <>
+              <h4 className="ui-zwischentitel">Sofort schalten</h4>
+              {(
+                [
+                  [
+                    "ctFadeout",
+                    "ctfade",
+                    "Speicher auf 0 W fahren",
+                    "Schrittweise, und dort halten. Für den Wechsel auf DC-Speicher.",
+                  ],
+                  ["ctNoAcCharge", "ctnoac", "Laden sperren", "Entladen bleibt möglich."],
+                  ["ctNoAcDischarge", "ctnoacdischarge", "Entladen sperren", "Laden bleibt möglich."],
+                ] as const
+              ).map(([feldname, pfad, titel, erklaerung]) => (
+                <Klappzeile
+                  key={feldname}
+                  name={titel}
+                  neben={erklaerung}
+                  rechts={
+                    <Schalter
+                      aktiv={gespeicherte[feldname] === true}
+                      label={titel}
+                      disabled={busy}
+                      onChange={(on) => sofort(pfad, on, titel)}
+                    />
+                  }
+                />
+              ))}
+              <Formular>
+                <ZahlFeld
+                  label="Schritt beim Herunterfahren"
+                  einheit="W"
+                  min={0}
+                  wert={senke.ctFadeStepW ?? 0}
+                  hinweis="je Abfrage, 0 = 150 W"
+                  onChange={zahl("ctFadeStepW")}
+                />
+              </Formular>
+            </>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
 export function SenkenPage() {
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState(false);
@@ -321,228 +563,18 @@ export function SenkenPage() {
   ];
   const verbund = senken.find((s) => s.enabled && istCt(s) && (s.sinkRole ?? "meter") === "meter");
 
-  const zaehler = (senke: Senke) => {
-    const set = (p: Partial<Senke>) => setze(senke.id, p);
-    const live = daten?.status.find((x) => x.id === senke.id);
-    const gespeicherte = daten?.sinks.find((x) => x.id === senke.id);
-    const zahl = (f: "maxPowerW" | "maxPower42cW" | "targetOffsetW" | "ctFadeStepW") => (v: number | "") => {
-      if (v !== "") set({ [f]: v });
-    };
-
-    return (
-      <>
-        {live && (
-          <Kennzahlen>
-            <Kennzahl label="Vorgabe an den Speicher" wert={watt(live.outputPowerW)} />
-            <Kennzahl label="davon Haus" wert={watt(live.eigenBezugW)} />
-            <Kennzahl label="davon Abnehmer und weitere" wert={watt(live.abnehmerBezugW)} />
-          </Kennzahlen>
-        )}
-        <h4 className="ui-zwischentitel">Vorgabe</h4>
-        <Formular>
-          <WahlFeld
-            label="Hauszähler"
-            wert={senke.baseSourceId}
-            optionen={optionen(daten?.netzQuellen ?? [], senke.baseSourceId)}
-            onChange={(baseSourceId) => set({ baseSourceId })}
-          />
-          <ZahlFeld
-            label="Anteil am Hausverbrauch"
-            wert={senke.baseFactor}
-            hinweis="1 = ganz, 0,5 = halb"
-            onChange={(v) => {
-              if (v !== "") set({ baseFactor: v });
-            }}
-          />
-          <ZahlFeld
-            label="Höchste Leistung"
-            einheit="W"
-            min={0}
-            wert={senke.maxPowerW}
-            hinweis="0 = keine Grenze"
-            onChange={zahl("maxPowerW")}
-          />
-          {senke.include42c && (
-            <ZahlFeld
-              label="Höchstens für Abnehmer"
-              einheit="W"
-              min={0}
-              wert={senke.maxPower42cW ?? 0}
-              hinweis="über den Hausverbrauch hinaus, 0 = keine Grenze"
-              onChange={zahl("maxPower42cW")}
-            />
-          )}
-        </Formular>
-        <Haken
-          aktiv={senke.include42c}
-          label="Bedarf der Abnehmer im Energy Sharing (§ 42c) mitversorgen"
-          onChange={(include42c) => set({ include42c })}
-        />
-        <details className="qu-mehr" open={senke.offsets?.length > 0 || !!senke.formula?.trim() || undefined}>
-          <summary>Weitere Quellen und Formel</summary>
-          {(senke.offsets ?? []).map((versatz, i) => {
-            const bearbeite = (p: Partial<typeof versatz>) =>
-              set({ offsets: senke.offsets.map((x, k) => (k === i ? { ...x, ...p } : x)) });
-
-            return (
-              <div key={i} className="lp-teil">
-                <Formular>
-                  <WahlFeld
-                    label="Quelle"
-                    wert={versatz.sourceId}
-                    optionen={optionen(daten?.alleQuellen ?? [], versatz.sourceId)}
-                    onChange={(sourceId) => bearbeite({ sourceId })}
-                  />
-                  <ZahlFeld
-                    label="Faktor"
-                    wert={versatz.factor}
-                    onChange={(v) => {
-                      if (v !== "") bearbeite({ factor: v });
-                    }}
-                  />
-                </Formular>
-                <div className="ui-reihe">
-                  <Haken
-                    aktiv={versatz.onlyPositive}
-                    label="nur Bezug zählen"
-                    onChange={(onlyPositive) => bearbeite({ onlyPositive })}
-                  />
-                  <button
-                    type="button"
-                    className="ui-btn"
-                    onClick={() => set({ offsets: senke.offsets.filter((_, k) => k !== i) })}
-                  >
-                    Entfernen
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            className="ui-btn"
-            style={{ marginTop: 8 }}
-            onClick={() =>
-              set({
-                offsets: [
-                  ...(senke.offsets ?? []),
-                  { sourceId: daten?.alleQuellen[0]?.id ?? "", factor: 1, onlyPositive: true },
-                ],
-              })
-            }
-          >
-            Quelle hinzufügen
-          </button>
-          <Formel senke={senke} set={set} variablen={daten?.formulaVariables ?? []} />
-        </details>
-        <h4 className="ui-zwischentitel">Nachgebildeter Zähler</h4>
-        <Formular>
-          <WahlFeld
-            label="Gerät"
-            wert={senke.emulatedMeter ?? "pro3em"}
-            optionen={ZAEHLER}
-            onChange={(emulatedMeter) => set({ emulatedMeter })}
-          />
-          {istCt(senke) && (
-            <>
-              <ZahlFeld
-                label="Zielwert am Netz"
-                einheit="W"
-                wert={senke.targetOffsetW ?? 0}
-                hinweis="negativ = leicht einspeisen"
-                onChange={zahl("targetOffsetW")}
-              />
-              <TextFeld
-                label="MAC-Adresse des Zählers"
-                wert={senke.ctMac ?? ""}
-                platzhalter="020000000001"
-                onChange={(ctMac) => set({ ctMac })}
-              />
-            </>
-          )}
-        </Formular>
-        {!istCt(senke) ? (
-          <Haken
-            aktiv={senke.useDiscovery}
-            label={
-              <>
-                Vom Speicher im Netz finden lassen
-                <span className="ui-neben" style={{ display: "block" }}>
-                  Wähle in der App des Speichers denselben Zählertyp. Mehrere Senken müssen unterschiedliche Typen
-                  nachbilden, ebenso ein echter Shelly am selben Speicher.
-                </span>
-              </>
-            }
-            onChange={(useDiscovery) => set({ useDiscovery })}
-          />
-        ) : (
-          <>
-            <Haken
-              aktiv={senke.ctAlternierendeEntladung === true}
-              label={
-                <>
-                  Speicher nacheinander entladen
-                  <span className="ui-neben" style={{ display: "block" }}>
-                    Zuerst entlädt der vollste Speicher bis zur nächsten Stufe (75, 50, 25, 12 %), dann der nächste. Das
-                    senkt Verluste bei kleiner Leistung. Reicht er nicht aus, helfen die anderen mit.
-                  </span>
-                </>
-              }
-              onChange={(ctAlternierendeEntladung) => set({ ctAlternierendeEntladung })}
-            />
-            <Anmeldung
-              senke={senke}
-              onMac={(mac) => {
-                if (mac && entwurf) set({ ctMac: mac });
-                lade();
-              }}
-            />
-            {gespeicherte?.enabled && (
-              <>
-                <h4 className="ui-zwischentitel">Sofort schalten</h4>
-                {(
-                  [
-                    [
-                      "ctFadeout",
-                      "ctfade",
-                      "Speicher auf 0 W fahren",
-                      "Schrittweise, und dort halten. Für den Wechsel auf DC-Speicher.",
-                    ],
-                    ["ctNoAcCharge", "ctnoac", "Laden sperren", "Entladen bleibt möglich."],
-                    ["ctNoAcDischarge", "ctnoacdischarge", "Entladen sperren", "Laden bleibt möglich."],
-                  ] as const
-                ).map(([feldname, pfad, titel, erklaerung]) => (
-                  <Klappzeile
-                    key={feldname}
-                    name={titel}
-                    neben={erklaerung}
-                    rechts={
-                      <Schalter
-                        aktiv={gespeicherte[feldname] === true}
-                        label={titel}
-                        disabled={busy}
-                        onChange={(on) => sofort(pfad, on, titel)}
-                      />
-                    }
-                  />
-                ))}
-                <Formular>
-                  <ZahlFeld
-                    label="Schritt beim Herunterfahren"
-                    einheit="W"
-                    min={0}
-                    wert={senke.ctFadeStepW ?? 0}
-                    hinweis="je Abfrage, 0 = 150 W"
-                    onChange={zahl("ctFadeStepW")}
-                  />
-                </Formular>
-              </>
-            )}
-          </>
-        )}
-      </>
-    );
-  };
+  const zaehler = (senke: Senke) => (
+    <Zaehler
+      senke={senke}
+      setze={setze}
+      daten={daten}
+      optionen={optionen}
+      entwurf={entwurf}
+      lade={lade}
+      busy={busy}
+      sofort={sofort}
+    />
+  );
 
   return (
     <Seite

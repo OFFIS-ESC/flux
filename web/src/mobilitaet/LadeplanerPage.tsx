@@ -23,6 +23,171 @@ import { darf } from "../rahmen/rechte";
 const kopie = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const breitGenug = () => window.matchMedia("(min-width: 1150px)").matches;
 
+// Szenario als Text kopieren oder einfügen.
+function Weitergeben({
+  text,
+  setText,
+  stand,
+  setMeldung,
+  einfuegen,
+  anlegen,
+}: {
+  text: string;
+  setText: React.Dispatch<React.SetStateAction<string>>;
+  stand: Szenario;
+  setMeldung: React.Dispatch<React.SetStateAction<Rueckmeldung | null>>;
+  einfuegen: () => void;
+  anlegen: (titel: string, s: Szenario) => void;
+}) {
+  return (
+    <details className="ui-karte ui-klapp">
+      <summary>Szenario weitergeben oder einfügen</summary>
+      <p className="ui-neben">
+        Zum Sichern oder Weitergeben kopierst du das Szenario als Text. Eingefügter Text wird immer ein neues Szenario.
+      </p>
+      <textarea
+        className="ui-eingabe"
+        aria-label="Konfiguration als Text"
+        style={{ width: "100%", minHeight: 90, height: "auto", boxSizing: "border-box", padding: 8 }}
+        spellCheck={false}
+        value={text}
+        placeholder="Konfiguration hier einfügen"
+        onChange={(e) => setText(e.target.value)}
+      />
+      <div className="ui-reihe" style={{ marginTop: 8 }}>
+        <button
+          type="button"
+          className="ui-btn"
+          onClick={() => {
+            const text = JSON.stringify(stand);
+            const hand = () => {
+              setText(text);
+              setMeldung({
+                ok: false,
+                text: "Kopieren ist hier gesperrt. Der Text steht im Feld und lässt sich dort markieren.",
+              });
+            };
+
+            if (!navigator.clipboard) {
+              hand();
+            } else {
+              navigator.clipboard
+                .writeText(text)
+                .then(() => setMeldung({ ok: true, text: "In die Zwischenablage kopiert." }), hand);
+            }
+          }}
+        >
+          Kopieren
+        </button>
+        <button type="button" className="ui-btn" disabled={!text.trim()} onClick={einfuegen}>
+          Als Szenario einfügen
+        </button>
+        <button type="button" className="ui-btn" onClick={() => anlegen("Beispiel", migrate(DEFAULT()))}>
+          Beispiel anlegen
+        </button>
+      </div>
+    </details>
+  );
+}
+
+// Szenario wählen, umbenennen, kopieren und löschen.
+function Szenarioleiste({
+  name,
+  book,
+  wechsel,
+  kosten,
+  umbenennen,
+  setName,
+  szenario,
+  anlegen,
+  stand,
+  setTeil,
+}: {
+  name: string | null;
+  book: Szenarien;
+  wechsel: (fn: (b: Szenarien) => void) => void;
+  kosten: Record<string, number>;
+  umbenennen: () => void;
+  setName: React.Dispatch<React.SetStateAction<string | null>>;
+  szenario: { id: string; name: string; st: Szenario };
+  anlegen: (titel: string, s: Szenario) => void;
+  stand: Szenario;
+  setTeil: React.Dispatch<React.SetStateAction<"plan" | "angaben">>;
+}) {
+  return (
+    <div className="lp-szenario">
+      {name == null ? (
+        <WahlFeld
+          label="Szenario"
+          wert={book.cur as string}
+          onChange={(id) =>
+            wechsel((b) => {
+              b.cur = id;
+            })
+          }
+          optionen={book.list.map(
+            (z) => [z.id, kosten[z.id] != null ? `${z.name} (${eur(kosten[z.id])})` : z.name] as [string, string],
+          )}
+        />
+      ) : (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            umbenennen();
+          }}
+        >
+          <TextFeld label="Name des Szenarios" wert={name} onChange={setName} />
+        </form>
+      )}
+      {name != null ? (
+        <div className="ui-reihe">
+          <button type="button" className="ui-btn haupt" onClick={umbenennen}>
+            Übernehmen
+          </button>
+          <button type="button" className="ui-btn" onClick={() => setName(null)}>
+            Abbrechen
+          </button>
+        </div>
+      ) : (
+        <div className="ui-reihe">
+          <button type="button" className="ui-btn" onClick={() => setName(szenario.name)}>
+            Umbenennen
+          </button>
+          <button type="button" className="ui-btn" onClick={() => anlegen(`${szenario.name} (Kopie)`, kopie(stand))}>
+            Kopieren
+          </button>
+          <button
+            type="button"
+            className="ui-btn"
+            onClick={() => {
+              anlegen(`Szenario ${book.list.length + 1}`, LEER());
+              setTeil("angaben");
+            }}
+          >
+            Neu
+          </button>
+          {book.list.length > 1 && (
+            <button
+              type="button"
+              className="ui-btn gefahr"
+              onClick={() => {
+                if (window.confirm(`Szenario „${szenario.name}“ löschen? Das lässt sich nicht rückgängig machen.`)) {
+                  wechsel((b) => {
+                    b.list = b.list.filter((z) => z.id !== b.cur);
+                    b.cur = b.list[0].id;
+                  });
+                }
+              }}
+            >
+              Löschen
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function LadeplanerPage() {
   const [book, setBook] = useState<Szenarien | null>(null);
   const [ladefehler, setLadefehler] = useState(false);
@@ -307,54 +472,14 @@ export function LadeplanerPage() {
         geplant={geplant}
         undo={verlauf.length ? undo : undefined}
       />
-      <details className="ui-karte ui-klapp">
-        <summary>Szenario weitergeben oder einfügen</summary>
-        <p className="ui-neben">
-          Zum Sichern oder Weitergeben kopierst du das Szenario als Text. Eingefügter Text wird immer ein neues
-          Szenario.
-        </p>
-        <textarea
-          className="ui-eingabe"
-          aria-label="Konfiguration als Text"
-          style={{ width: "100%", minHeight: 90, height: "auto", boxSizing: "border-box", padding: 8 }}
-          spellCheck={false}
-          value={text}
-          placeholder="Konfiguration hier einfügen"
-          onChange={(e) => setText(e.target.value)}
-        />
-        <div className="ui-reihe" style={{ marginTop: 8 }}>
-          <button
-            type="button"
-            className="ui-btn"
-            onClick={() => {
-              const text = JSON.stringify(stand);
-              const hand = () => {
-                setText(text);
-                setMeldung({
-                  ok: false,
-                  text: "Kopieren ist hier gesperrt. Der Text steht im Feld und lässt sich dort markieren.",
-                });
-              };
-
-              if (!navigator.clipboard) {
-                hand();
-              } else {
-                navigator.clipboard
-                  .writeText(text)
-                  .then(() => setMeldung({ ok: true, text: "In die Zwischenablage kopiert." }), hand);
-              }
-            }}
-          >
-            Kopieren
-          </button>
-          <button type="button" className="ui-btn" disabled={!text.trim()} onClick={einfuegen}>
-            Als Szenario einfügen
-          </button>
-          <button type="button" className="ui-btn" onClick={() => anlegen("Beispiel", migrate(DEFAULT()))}>
-            Beispiel anlegen
-          </button>
-        </div>
-      </details>
+      <Weitergeben
+        text={text}
+        setText={setText}
+        stand={stand}
+        setMeldung={setMeldung}
+        einfuegen={einfuegen}
+        anlegen={anlegen}
+      />
     </div>
   );
 
@@ -377,82 +502,18 @@ export function LadeplanerPage() {
       }
     >
       <Karte>
-        <div className="lp-szenario">
-          {name == null ? (
-            <WahlFeld
-              label="Szenario"
-              wert={book.cur as string}
-              onChange={(id) =>
-                wechsel((b) => {
-                  b.cur = id;
-                })
-              }
-              optionen={book.list.map(
-                (z) => [z.id, kosten[z.id] != null ? `${z.name} (${eur(kosten[z.id])})` : z.name] as [string, string],
-              )}
-            />
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                umbenennen();
-              }}
-            >
-              <TextFeld label="Name des Szenarios" wert={name} onChange={setName} />
-            </form>
-          )}
-          {name != null ? (
-            <div className="ui-reihe">
-              <button type="button" className="ui-btn haupt" onClick={umbenennen}>
-                Übernehmen
-              </button>
-              <button type="button" className="ui-btn" onClick={() => setName(null)}>
-                Abbrechen
-              </button>
-            </div>
-          ) : (
-            <div className="ui-reihe">
-              <button type="button" className="ui-btn" onClick={() => setName(szenario.name)}>
-                Umbenennen
-              </button>
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => anlegen(`${szenario.name} (Kopie)`, kopie(stand))}
-              >
-                Kopieren
-              </button>
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => {
-                  anlegen(`Szenario ${book.list.length + 1}`, LEER());
-                  setTeil("angaben");
-                }}
-              >
-                Neu
-              </button>
-              {book.list.length > 1 && (
-                <button
-                  type="button"
-                  className="ui-btn gefahr"
-                  onClick={() => {
-                    if (
-                      window.confirm(`Szenario „${szenario.name}“ löschen? Das lässt sich nicht rückgängig machen.`)
-                    ) {
-                      wechsel((b) => {
-                        b.list = b.list.filter((z) => z.id !== b.cur);
-                        b.cur = b.list[0].id;
-                      });
-                    }
-                  }}
-                >
-                  Löschen
-                </button>
-              )}
-            </div>
-          )}
-        </div>
+        <Szenarioleiste
+          name={name}
+          book={book}
+          wechsel={wechsel}
+          kosten={kosten}
+          umbenennen={umbenennen}
+          setName={setName}
+          szenario={szenario}
+          anlegen={anlegen}
+          stand={stand}
+          setTeil={setTeil}
+        />
       </Karte>
       {breit ? (
         <div className="lp-teilung">

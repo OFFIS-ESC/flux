@@ -117,6 +117,8 @@ const SAT_CAP_MARGIN_W = 50;
 // aktiven Speichers. Muss klein genug sein, dass ein echtes Limit noch sauber
 // verteilt wird, aber groß genug gegen Rausch-Restwerte.
 const ALT_REST_MIN_W = 120;
+// So viele Abfragen mit unveränderter Messung bleiben ohne neues Delta.
+const STALE_ALLOW_AFTER = 2;
 
 // SoC-Stufen für die alternierende Entladung (in %). Der aktive Speicher entlädt,
 // bis er die nächste Stufe UNTER seinem SoC bei Aktivierung erreicht.
@@ -155,6 +157,363 @@ export interface BalancerLogRow {
   capDischargeW: number | null; // gelernte Entladegrenze
   capChargeW: number | null; // gelernte Ladegrenze
   modus: string; // "alternierend" | "parallel" | "fadeout" | ...
+}
+
+// Einstellungen der Regelung, alle Leistungen in W.
+export interface Daempfung {
+  deadbandW?: number;
+  maxStepW?: number;
+  fadeout?: boolean;
+  fadeStepW?: number;
+  noAcCharge?: boolean;
+  noAcDischarge?: boolean;
+  maxTotalW?: number;
+  balanceStepW?: number;
+  balanceToleranceW?: number;
+  alternierendeEntladung?: boolean;
+  socByIp?: Record<string, number>;
+  inFlightToleranz?: number;
+  inFlightMaxWarten?: number;
+}
+
+// Absolutes Ziel für alle Speicher zusammen, W.
+function gesamtzielVon(
+  active: CtConsumer[],
+  gesamtIst: number,
+  gridReading: number,
+  damping: Daempfung | undefined,
+): number {
+  // Randfall "internes Nachladen": Ein AC-Speicher lädt bei/nahe seinem Minimum
+  // selbsttätig nach (Marstek-intern, Standbyverlust-Ausgleich), OBWOHL FLUX ihm
+  // kein Ladeziel gegeben hat. Diese interne Ladeleistung darf NICHT über das
+  // Gesamtziel auf die anderen Speicher verteilt werden – sonst fängt der zweite
+  // Speicher ebenfalls an zu laden, der DC-Speicher kommt mit dem Entladen nicht
+  // mehr nach und es entsteht unnötiger Netzbezug. Solche intern ladenden
+  // Speicher werden daher aus der Ziel-Bildung herausgerechnet (ihre Ladung wird
+  // als "gegeben" akzeptiert, erzeugt aber keine Nachfrage für die anderen).
+  let internLadeLeistung = 0;
+  for (const x of active) {
+    const laedtIntern =
+      x.reportedPower < -SAT_GAP_W && // lädt real
+      x.lastTargetShare > -SAT_GAP_W; // aber FLUX wollte das nicht (kein Ladeziel)
+    if (laedtIntern) internLadeLeistung += x.reportedPower; // negativ (Ladung)
+  }
+
+  // Absolutes Gesamtziel: aktuelle Speicherleistung plus auszugleichende
+  // Netzabweichung. Die interne Ladeleistung wird kompensiert, damit sie das
+  // Ziel (und damit die Verteilung auf die anderen Speicher) nicht verzerrt.
+  let gesamtZiel = gesamtIst + gridReading - internLadeLeistung;
+
+  // Gesamtlimit ("Max. Leistung" der Senke): begrenzt die kombinierte
+  // Batterieleistung ALLER Speicher symmetrisch (±maxTotalW). Anders als das
+  // Klemmen der reinen Netzabweichung (gridReading) begrenzt dies das absolute
+  // Ziel – erst dadurch wirkt die Einstellung als echte obere Leistungsgrenze
+  // für den Multi-Speicher-Verbund (Laden wie Entladen). 0/undefined = aus.
+  const maxTotal = damping?.maxTotalW && damping.maxTotalW > 0 ? damping.maxTotalW : 0;
+  if (maxTotal > 0) {
+    if (gesamtZiel > maxTotal) {
+      gesamtZiel = maxTotal;
+    } else if (gesamtZiel < -maxTotal) {
+      gesamtZiel = -maxTotal;
+    }
+  }
+
+  return gesamtZiel;
+}
+
+// Was für alle Speicher gleich gilt, während ihre Grenzen gelernt werden.
+interface Lernlage {
+  gesamtZiel: number;
+  totalWeight: number;
+  zielUnerfuellt: boolean; // mehr gefordert, als die Speicher liefern
+  damping: Daempfung | undefined;
+}
+
+// Dazu die Lage eines einzelnen Speichers.
+interface Speicherlage extends Lernlage {
+  tgt: number; // letztes Ziel
+  gemeldet: number;
+  prev: number | undefined; // Meldung davor
+  fairerAnteil: number;
+  unterFairemAnteil: boolean;
+}
+
+// Lernt, wie viel ein Speicher wirklich laden und entladen kann.
+function lerneGrenzen(verbraucher: CtConsumer, lage: Lernlage): void {
+  const { gesamtZiel, totalWeight, zielUnerfuellt } = lage;
+
+  const tgt = verbraucher.lastTargetShare;
+  const gemeldet = verbraucher.reportedPower;
+  // Bewegt sich der Speicher noch spürbar Richtung seines letzten Ziels, ist
+  // ein Rückstand die gewollte Slew-Rate-Rampe (maxStep) – KEINE Sättigung.
+  // Nur wenn er trotz Rückstand STAGNIERT, ist die technische Grenze erreicht.
+  const prev = verbraucher.prevReportedPower;
+  const fortschritt = prev == null ? 0 : Math.abs(gemeldet - prev);
+  const nochInBewegung = verbraucher.lastStepLimited === true && fortschritt > SAT_GAP_W / 2;
+  verbraucher.prevReportedPower = gemeldet;
+  if (nochInBewegung) {
+    verbraucher.satChargeCount = 0;
+    verbraucher.satDischargeCount = 0;
+    return;
+  }
+
+  const fairerAnteil =
+    totalWeight > 0 ? (Math.abs(gesamtZiel) * (verbraucher.weight > 0 ? verbraucher.weight : 0)) / totalWeight : 0;
+  const unterFairemAnteil = Math.abs(gemeldet) + SAT_GAP_W < fairerAnteil;
+
+  const speicherlage: Speicherlage = { ...lage, tgt, gemeldet, prev, fairerAnteil, unterFairemAnteil };
+  if (zielUnerfuellt || unterFairemAnteil) lockereGrenzen(verbraucher, speicherlage);
+  lerneLadegrenze(verbraucher, speicherlage);
+  lerneEntladegrenze(verbraucher, speicherlage);
+}
+
+// Grenzen-Lockerung (deckt zwei Fälle ab):
+//  (a) Gesamtziel unerfüllt UND Speicher klebt an seiner Grenze (Henne-Ei:
+//      er darf nicht drüber, kann also nie mehr beweisen).
+//  (b) Gesamtziel zwar erfüllt (ein anderer Speicher deckt den Rest), aber
+//      dieser Speicher liegt unter seinem FAIREN, gewichtsproportionalen
+//      Anteil – dann ist die Verteilung unnötig schief. Auch hier die Grenze
+//      probeweise anheben, damit sich beide Speicher angleichen können.
+// In beiden Fällen wird die Grenze in kleinen Schritten gelockert; kann der
+// Speicher real nicht mehr, wird sie sofort wieder auf den echten Wert
+// gelernt (stabil, keine Oszillation).
+function lockereGrenzen(verbraucher: CtConsumer, lage: Speicherlage): void {
+  const { gemeldet, prev, zielUnerfuellt, fairerAnteil, damping } = lage;
+  const probe = SAT_CAP_MARGIN_W + (damping?.maxStepW ?? 0);
+
+  // Wichtig: Ist das GESAMTZIEL unerfüllt (kein anderer Speicher kann den
+  // Rest liefern – z.B. weil er leer ist), muss ein an seiner Grenze
+  // klebender Speicher die Grenze anheben dürfen, AUCH wenn er damit über
+  // seinen gewichtsproportional "fairen" Anteil hinausgeht. Der faire
+  // Anteil berücksichtigt die Gewichte aller Speicher (inkl. der leeren);
+  // ein leerer Speicher senkt den fairen Anteil der anderen künstlich, was
+  // sonst verhindern würde, dass ein Speicher seine Grenze nach oben lernt.
+  // Nur im reinen Angleichungsfall (Ziel erfüllt, nur Verteilung schief)
+  // gilt die faire-Anteil-Schranke, damit sich niemand grundlos hochschraubt.
+  const dischargeDarfHoch =
+    zielUnerfuellt || (verbraucher.capDischargeW != null && verbraucher.capDischargeW < fairerAnteil);
+  const chargeDarfHoch = zielUnerfuellt || (verbraucher.capChargeW != null && verbraucher.capChargeW < fairerAnteil);
+  // Im alternierenden Modus die Entlade-Grenze NICHT über die real
+  // gelieferte Leistung hinaus hochtasten: Klebt der aktive Speicher an z.B.
+  // 2500 W, ist das seine echte Grenze – ein weiteres Anheben (auf Verdacht)
+  // würde ihm ein Ziel geben, das er nicht liefert, und der Fehlbetrag ginge
+  // als Netzbezug durch, statt dem zweiten Speicher zugewiesen zu werden.
+  // Nur anheben, wenn er die Grenze tatsächlich ERREICHT/überschreitet (rp
+  // liegt an der Grenze) UND im Vergleich zum Vorzyklus noch steigt.
+  const altModus = damping?.alternierendeEntladung === true;
+  const stiegNoch = prev != null && gemeldet - prev > SAT_GAP_W / 2;
+  const dischargeHochOk = altModus
+    ? gemeldet >= verbraucher.capDischargeW! - SAT_GAP_W && stiegNoch
+    : gemeldet >= (verbraucher.capDischargeW ?? 0) - SAT_GAP_W;
+  if (verbraucher.capDischargeW != null && dischargeDarfHoch && dischargeHochOk) {
+    verbraucher.capDischargeW += probe;
+    verbraucher.satDischargeCount = 0;
+  }
+  if (verbraucher.capChargeW != null && chargeDarfHoch && Math.abs(gemeldet) >= verbraucher.capChargeW - SAT_GAP_W) {
+    verbraucher.capChargeW += probe;
+    verbraucher.satChargeCount = 0;
+  }
+}
+
+// Laderichtung (negativ = laden).
+function lerneLadegrenze(verbraucher: CtConsumer, lage: Speicherlage): void {
+  const { tgt, gemeldet, prev, zielUnerfuellt, unterFairemAnteil } = lage;
+  if (tgt < -SAT_GAP_W && gemeldet > tgt + SAT_GAP_W) {
+    // Ziel fordert mehr Laden, Speicher zieht nicht mit -> Richtung Sättigung.
+    verbraucher.satChargeCount++;
+    if (verbraucher.satChargeCount >= SAT_CONFIRM_COUNT) {
+      // Grenze auf den (betragsmäßig größten beobachteten) Wert setzen. Nicht
+      // nach unten korrigieren, solange er an der Grenze klebt.
+      const beobachtet = Math.abs(gemeldet) + SAT_CAP_MARGIN_W;
+      verbraucher.capChargeW =
+        verbraucher.capChargeW == null ? beobachtet : Math.max(verbraucher.capChargeW, beobachtet);
+    }
+  }
+
+  // Grenze verwerfen NUR, wenn der Speicher deutlich MEHR lädt als die
+  // gelernte Grenze (Grenze real gestiegen, z. B. SoC gesunken). Ein Speicher
+  // bei/nahe 0 gilt NICHT als "Richtungswechsel": lädt er trotz Ladeziel
+  // nicht (voll), ist das gerade der Sättigungsfall (cap ~ 0), der bestehen
+  // bleiben muss, damit der andere Speicher den Überschuss übernimmt.
+  if (verbraucher.capChargeW != null && Math.abs(gemeldet) > verbraucher.capChargeW + SAT_GAP_W && gemeldet < 0) {
+    verbraucher.capChargeW = undefined;
+    verbraucher.satChargeCount = 0;
+  }
+  // Grenze nach UNTEN nachführen: Ist der Speicher an seiner Ladegrenze
+  // gekappt, liefert aber real dauerhaft deutlich WENIGER (z. B. Aufnahme
+  // fällt gegen Ladeende), sinkt seine echte Grenze. NUR anpassen, wenn das
+  // Gesamtziel bereits erfüllt ist – sonst würde die Nachführung nach unten
+  // gegen das probeweise Anheben (oben) arbeiten und beide Effekte heben sich
+  // auf, der Speicher bliebe festgenagelt.
+  const bewegtSichRunter = prev != null && prev - gemeldet > SAT_GAP_W / 2;
+  if (
+    !zielUnerfuellt &&
+    !unterFairemAnteil &&
+    !bewegtSichRunter &&
+    verbraucher.capChargeW != null &&
+    verbraucher.lastReading != null
+  ) {
+    const tgtNegativGenug = verbraucher.lastTargetShare < -SAT_GAP_W;
+    const liefertDeutlichWeniger = Math.abs(gemeldet) + SAT_GAP_W < verbraucher.capChargeW;
+    if (tgtNegativGenug && liefertDeutlichWeniger) {
+      verbraucher.capChargeW = Math.max(0, Math.abs(gemeldet) + SAT_CAP_MARGIN_W);
+    }
+  }
+}
+
+// Entladerichtung (positiv = entladen).
+function lerneEntladegrenze(verbraucher: CtConsumer, lage: Speicherlage): void {
+  const { tgt, gemeldet, prev, zielUnerfuellt, unterFairemAnteil, damping } = lage;
+  // Im alternierenden Modus wird die Grenze schneller gelernt (weniger
+  // Bestätigungszyklen), damit bei zu hoher Last der zweite Speicher rasch
+  // einspringt und kein längerer Netzbezug entsteht. Im Parallelmodus bleibt
+  // die vorsichtigere Glättung (SAT_CONFIRM_COUNT), da dort kein einzelner
+  // Speicher die Last allein stemmen soll.
+  const confirmSchwelle = damping?.alternierendeEntladung ? 2 : SAT_CONFIRM_COUNT;
+  // Im alternierenden Modus muss der aktive Speicher DEUTLICHER hinter dem Ziel
+  // zurückbleiben, bevor eine Entladegrenze gelernt wird – sonst wird schon bei
+  // normaler Regelträgheit (wenige Watt Rückstand) eine zu niedrige Grenze
+  // gelernt und der zweite Speicher unnötig zugezogen. Größerer Abstand = der
+  // aktive muss real am Anschlag hängen, nicht nur kurz nachhinken.
+  const satAbstand = damping?.alternierendeEntladung ? SAT_GAP_W + ALT_REST_MIN_W : SAT_GAP_W;
+  if (tgt > SAT_GAP_W && gemeldet < tgt - satAbstand) {
+    verbraucher.satDischargeCount++;
+    if (verbraucher.satDischargeCount >= confirmSchwelle) {
+      const beobachtet = Math.abs(gemeldet) + SAT_CAP_MARGIN_W;
+      verbraucher.capDischargeW =
+        verbraucher.capDischargeW == null ? beobachtet : Math.max(verbraucher.capDischargeW, beobachtet);
+    }
+  } else if (damping?.alternierendeEntladung) {
+    // Innerhalb der Toleranz -> Zähler zurücksetzen (kein schleichendes Lernen).
+    verbraucher.satDischargeCount = 0;
+  }
+
+  if (verbraucher.capDischargeW != null && Math.abs(gemeldet) > verbraucher.capDischargeW + SAT_GAP_W && gemeldet > 0) {
+    verbraucher.capDischargeW = undefined;
+    verbraucher.satDischargeCount = 0;
+  }
+  // Nachführung nach unten NUR, wenn der Speicher stabil unter seiner Grenze
+  // liegt – nicht, während er sich per Slew-Rate noch Richtung eines höheren
+  // Ziels hochbewegt. Sonst würde die Grenze das eigene Hochrampen abwürgen
+  // und der Speicher bliebe unter seinem fairen Anteil kleben (Ungleich-
+  // verteilung, obwohl beide Speicher genug SoC haben).
+  const bewegtSichHoch = prev != null && gemeldet - prev > SAT_GAP_W / 2;
+  if (!zielUnerfuellt && !unterFairemAnteil && !bewegtSichHoch && verbraucher.capDischargeW != null) {
+    const tgtPositivGenug = verbraucher.lastTargetShare > SAT_GAP_W;
+    const liefertDeutlichWeniger = Math.abs(gemeldet) + SAT_GAP_W < verbraucher.capDischargeW;
+    if (tgtPositivGenug && liefertDeutlichWeniger) {
+      verbraucher.capDischargeW = Math.max(0, Math.abs(gemeldet) + SAT_CAP_MARGIN_W);
+    }
+  }
+}
+
+// --- Entkoppelte Dämpfung der Umverteilung zwischen mehreren Speichern ---
+// Problem: Ist das GESAMTZIEL bereits grob erreicht (Netz nahe ausgeregelt),
+// besteht ein verbleibendes Delta nur noch daraus, die Speicher ins richtige
+// VERHAELTNIS zu bringen. Wird dieses Delta mit der vollen (schnellen)
+// Netz-Slew-Rate (maxStep) gesendet, schaukeln sich zwei Speicher gegenseitig
+// auf (der eine bekommt +, der andere − in voller Hoehe, bei jedem Poll).
+// Loesung: Solange die Netzabweichung klein ist, wird die Umverteilung
+//   (a) innerhalb eines Toleranzbands gar nicht angetastet und
+//   (b) darueber hinaus nur in kleinen Schritten (balanceStepW) nachgefuehrt.
+// Echte, groessere Netzaenderungen (gesamtZiel bewegt sich deutlich) laufen
+// weiterhin ueber die schnelle maxStep-Rampe.
+// netzFehler: wie weit die Summe der Speicher vom Gesamtziel weg ist.
+function daempfeUmverteilung(
+  reading: number,
+  anzahl: number,
+  netzFehler: number,
+  damping: Daempfung | undefined,
+): number {
+  const balanceStep = damping?.balanceStepW ?? 0; // 0 = Feature aus
+  const balanceTol = damping?.balanceToleranceW ?? 0; // Totband der Umverteilung
+  if (balanceStep > 0 && anzahl > 1) {
+    // "Eingeschwungen" = die Summe stimmt bis auf ein kleines Band. Dann ist ein
+    // verbleibendes reading reine Umverteilung. Das Band koppelt sich an das
+    // groessere aus Balance-Toleranz und Deadband, mind. aber SAT_GAP_W.
+    const eingeschwungen = netzFehler <= Math.max(balanceTol, damping?.deadbandW ?? 0, SAT_GAP_W);
+    if (eingeschwungen) {
+      if (Math.abs(reading) <= balanceTol) {
+        // Innerhalb des Toleranzbands: Verhaeltnis gilt als "gut genug" -> Ruhe.
+        reading = 0;
+      } else {
+        // Ausserhalb: nur langsam angleichen (kleiner Umverteilungsschritt).
+        if (reading > balanceStep) {
+          reading = balanceStep;
+        } else if (reading < -balanceStep) {
+          reading = -balanceStep;
+        }
+      }
+    }
+  }
+
+  return reading;
+}
+
+// --- Frische-Prüfung des Netz-Sollwerts (Anti-Überschwingen um 0) ---
+// Der Speicher pollt das CT typischerweise schneller (~1/s), als die
+// Netzmessung (Shelly) frische Werte liefert (~2 s). Ist der gridReading seit
+// der letzten Abfrage DIESES Speichers unverändert, stammt er noch aus
+// demselben Messzyklus: die Wirkung einer bereits gesendeten Korrektur ist im
+// Netzwert noch nicht sichtbar. Ein weiteres volles Delta würde dann auf einen
+// veralteten Netzwert aufsetzen (Doppelzählung) und den Speicher über sein Ziel
+// hinaustreiben -> Überschwingen, gefolgt von Gegenkorrektur beim nächsten
+// frischen Wert = Pendeln um den Nullpunkt.
+// Daher: bei unveränderter (blinder) Messung das Delta unterdrücken – der
+// Speicher hält seine aktuelle Leistung, bis eine frische Messung vorliegt.
+// Sicherung: bleibt der Wert über mehrere Polls konstant (echtes stationäres
+// Netz), wird nach STALE_ALLOW_AFTER wieder ein Delta zugelassen, damit ein
+// real konstanter Bedarf weiterhin ausgeregelt werden kann.
+function messungIstBlind(eintrag: CtConsumer, gridReading: number, bremsen: boolean): boolean {
+  let blind = false;
+  const readingUnveraendert =
+    eintrag.lastGridReadingSeen != null && Math.abs(gridReading - eintrag.lastGridReadingSeen) < 1;
+  if (readingUnveraendert && bremsen) {
+    eintrag.staleReadingCount = (eintrag.staleReadingCount ?? 0) + 1;
+    if (eintrag.staleReadingCount <= STALE_ALLOW_AFTER) {
+      // Blinde Messung: kein neues Delta – Speicher soll seine bereits
+      // eingeleitete Änderung erst real wirksam werden lassen.
+      blind = true;
+    }
+    // Nach STALE_ALLOW_AFTER blinden Polls: Delta wieder zulassen (Wert bleibt
+    // real konstant -> es ist eine echte, zu deckende Last, kein Messverzug).
+  } else {
+    // Frische Messung -> Zähler zurücksetzen, volle Reaktion erlaubt.
+    eintrag.staleReadingCount = 0;
+  }
+
+  eintrag.lastGridReadingSeen = gridReading;
+  return blind;
+}
+
+// --- In-Flight-Delta-Erkennung ---------------------------------------------
+// Hat der Speicher ein zuvor gesendetes Delta noch nicht sichtbar umgesetzt, wird
+// KEIN neues Delta nachgelegt. So stauen sich keine Kommandos in der trägen
+// Firmware-Rampe auf (Ursache des Überschwingens). Umsetzung gilt als erfolgt,
+// wenn sich reportedPower seit dem Senden um mindestens inFlightToleranz·|Delta|
+// in die kommandierte Richtung bewegt hat. Nach inFlightMaxWarten Polls wird
+// wieder ein Delta zugelassen (Absicherung gegen Einfrieren bei Sättigung).
+function wartetAufUmsetzung(eintrag: CtConsumer, reportedPower: number, damping: Daempfung | undefined): boolean {
+  const inFlightTol = damping?.inFlightToleranz; // 0..1; undefined/<=0 = Feature aus
+  const inFlightMaxWarten = damping?.inFlightMaxWarten ?? 3;
+  if (inFlightTol != null && inFlightTol > 0 && (eintrag.inFlightDelta ?? 0) !== 0) {
+    const dprev = eintrag.inFlightDelta as number;
+    const bewegung = reportedPower - (eintrag.inFlightBasePower ?? reportedPower);
+    // Fortschritt in kommandierter Richtung (gleiches Vorzeichen wie das Delta).
+    const fortschritt = dprev > 0 ? bewegung : -bewegung;
+    const umgesetzt = fortschritt >= inFlightTol * Math.abs(dprev);
+    const wartet = (eintrag.inFlightWaitCount ?? 0) + 1;
+    if (!umgesetzt && wartet <= inFlightMaxWarten) {
+      // Kommando noch in flight -> kein neues Delta senden, warten.
+      eintrag.inFlightWaitCount = wartet;
+      return true;
+    } else {
+      // Umgesetzt oder Wartezeit abgelaufen -> offenes Delta schließen.
+      eintrag.inFlightDelta = 0;
+      eintrag.inFlightWaitCount = 0;
+    }
+  }
+  return false;
 }
 
 // Verteilt die Netzleistung auf mehrere Speicher am selben nachgebildeten Zähler.
@@ -218,123 +577,8 @@ export class CtBalancer {
     return now - c.lastSeen > this.ttlMs(c);
   }
 
-  // Registriert/aktualisiert einen pollenden Speicher und gibt sein Grid-Reading
-  // (den Anteil an der Gesamt-Netzabweichung) zurück, den er als Phasenwert
-  // erhalten soll. `gridReading` ist die gesamte auszuregelnde Netzleistung.
-  // `weight` erlaubt eine ungleiche Aufteilung (Standard 1 = gleichmäßig).
-  // Registriert/aktualisiert einen pollenden Speicher und gibt das GRID-READING
-  // (Delta) zurück, das dieser Speicher auf seiner Phase erhalten soll. Der
-  // Speicher rechnet intern `neue_leistung = reportedPower + reading`, landet also
-  // auf einem absoluten Ziel.
-  //
-  // Kernidee (wie AstraMeter): Nicht die rohe Netzabweichung an jeden Speicher
-  // geben – das ließe mehrere Speicher gleichzeitig überschwingen und
-  // gegeneinander arbeiten. Stattdessen ein ABSOLUTES Gesamtziel bilden und
-  // gewichtet aufteilen:
-  //   gesamtLeistungIst  = Summe der aktuell gemeldeten Speicherleistungen
-  //   gesamtZiel         = gesamtLeistungIst + gridReading
-  //       (um die Netzabweichung gridReading auszugleichen, muss die kombinierte
-  //        Speicherleistung um genau gridReading steigen)
-  //   zielAnteil_i       = gesamtZiel * gewicht_i / gesamtGewicht
-  //   reading_i          = zielAnteil_i − reportedPower_i   (Delta an Speicher i)
-  //
-  // `reportedPower`/`gridReading` teilen dieselbe Vorzeichen-/Einheiten-Basis
-  // (W): positiver Netzwert = Bezug (Speicher soll mehr liefern), negativer =
-  // Überschuss (Speicher soll laden / weniger liefern).
-  report(
-    ip: string,
-    phase: string,
-    reportedPower: number,
-    gridReading: number,
-    weight = 1,
-    damping?: {
-      deadbandW?: number;
-      maxStepW?: number;
-      fadeout?: boolean;
-      fadeStepW?: number;
-      noAcCharge?: boolean;
-      noAcDischarge?: boolean;
-      maxTotalW?: number;
-      balanceStepW?: number;
-      balanceToleranceW?: number;
-      alternierendeEntladung?: boolean;
-      socByIp?: Record<string, number>;
-      inFlightToleranz?: number;
-      inFlightMaxWarten?: number;
-    },
-  ): number {
-    const now = Date.now();
-    // Begrenzt den finalen CT-Wert je nach Modus. Konvention: negative Werte laden
-    // den Speicher, positive entladen ihn.
-    //  - "kein AC-Laden"   (noAcCharge):    negative Werte -> 0 (Entladen bleibt).
-    //  - "kein AC-Entladen" (noAcDischarge): positive Werte -> 0 (Laden bleibt).
-    // Beide werden auf jeden Rückgabepfad angewendet (clamp kombiniert beide).
-    const clamp = (v: number): number => {
-      let r = v;
-      if (damping?.noAcCharge && r < 0) r = 0;
-      if (damping?.noAcDischarge && r > 0) r = 0;
-      return r;
-    };
-
-    const clampNoAcCharge = clamp;
-    // Fadeout-Modus: Die Speicher werden aktiv und kontrolliert auf 0 W
-    // Batterieleistung gefahren (unabhängig von der Netzbilanz) und dort
-    // gehalten. Das Ziel ist fix 0; das gesendete Delta ist ein begrenzter
-    // Schritt Richtung 0 (Rampe), damit sie in wenigen Zyklen sanft auf 0 gehen
-    // statt hart zu springen. Wird genutzt, um die AC-Speicher herunterzufahren,
-    // bevor die DC-Speicher übernehmen.
-    if (damping?.fadeout) {
-      const step = damping.fadeStepW && damping.fadeStepW > 0 ? damping.fadeStepW : 150;
-      // Zielzustand 0: Delta = 0 - reportedPower, auf Schrittweite begrenzt.
-      let reading = -reportedPower;
-      if (reading > step) {
-        reading = step;
-      } else if (reading < -step) {
-        reading = -step;
-      }
-
-      // Consumer-Tracking für die Anzeige aktualisieren.
-      const key = this.keyFor(ip, phase);
-      let verbraucher = this.consumers.get(key);
-      if (!verbraucher) {
-        verbraucher = {
-          key,
-          ip,
-          phase,
-          reportedPower,
-          lastSeen: now,
-          pollInterval: null,
-          weight,
-          lastTargetShare: 0,
-          lastReading: 0,
-          satChargeCount: 0,
-          satDischargeCount: 0,
-        };
-      } else {
-        verbraucher.reportedPower = reportedPower;
-        verbraucher.lastSeen = now;
-        verbraucher.phase = phase;
-        verbraucher.ip = ip;
-      }
-
-      verbraucher.lastTargetShare = 0;
-      verbraucher.lastReading = Math.round(reading);
-      this.consumers.set(key, verbraucher);
-      this.cleanup(now);
-      this.lastGridReading = gridReading;
-      this.fadeoutActive = true;
-      return Math.round(reading);
-    }
-
-    this.fadeoutActive = false;
-    // Totband: Liegt die Netzabweichung betragsmäßig unter der Schwelle, gar
-    // nicht nachregeln – verhindert das „Jagen" um den Nullpunkt. Wird auf die
-    // rohe Netzabweichung angewandt, bevor daraus ein Ziel wird.
-    const deadband = damping?.deadbandW ?? 0;
-    if (deadband > 0 && Math.abs(gridReading) < deadband) {
-      gridReading = 0;
-    }
-    this.lastGridReading = gridReading;
+  // Meldung eines Speichers eintragen und abgelaufene entfernen.
+  private registriere(ip: string, phase: string, reportedPower: number, weight: number, now: number): CtConsumer {
     const key = this.keyFor(ip, phase);
     let eintrag = this.consumers.get(key);
     if (!eintrag) {
@@ -366,6 +610,123 @@ export class CtBalancer {
 
     this.consumers.set(key, eintrag);
     this.cleanup(now);
+    return eintrag;
+  }
+
+  // Fadeout-Modus: Die Speicher werden aktiv und kontrolliert auf 0 W
+  // Batterieleistung gefahren (unabhängig von der Netzbilanz) und dort
+  // gehalten. Das Ziel ist fix 0; das gesendete Delta ist ein begrenzter
+  // Schritt Richtung 0 (Rampe), damit sie in wenigen Zyklen sanft auf 0 gehen
+  // statt hart zu springen. Wird genutzt, um die AC-Speicher herunterzufahren,
+  // bevor die DC-Speicher übernehmen.
+  private fahreAufNull(
+    ip: string,
+    phase: string,
+    reportedPower: number,
+    gridReading: number,
+    weight: number,
+    damping: Daempfung,
+    now: number,
+  ): number {
+    const step = damping.fadeStepW && damping.fadeStepW > 0 ? damping.fadeStepW : 150;
+    // Zielzustand 0: Delta = 0 - reportedPower, auf Schrittweite begrenzt.
+    let reading = -reportedPower;
+    if (reading > step) {
+      reading = step;
+    } else if (reading < -step) {
+      reading = -step;
+    }
+
+    // Consumer-Tracking für die Anzeige aktualisieren.
+    const key = this.keyFor(ip, phase);
+    let verbraucher = this.consumers.get(key);
+    if (!verbraucher) {
+      verbraucher = {
+        key,
+        ip,
+        phase,
+        reportedPower,
+        lastSeen: now,
+        pollInterval: null,
+        weight,
+        lastTargetShare: 0,
+        lastReading: 0,
+        satChargeCount: 0,
+        satDischargeCount: 0,
+      };
+    } else {
+      verbraucher.reportedPower = reportedPower;
+      verbraucher.lastSeen = now;
+      verbraucher.phase = phase;
+      verbraucher.ip = ip;
+    }
+
+    verbraucher.lastTargetShare = 0;
+    verbraucher.lastReading = Math.round(reading);
+    this.consumers.set(key, verbraucher);
+    this.cleanup(now);
+    this.lastGridReading = gridReading;
+    this.fadeoutActive = true;
+    return Math.round(reading);
+  }
+
+  // Registriert/aktualisiert einen pollenden Speicher und gibt sein Grid-Reading
+  // (den Anteil an der Gesamt-Netzabweichung) zurück, den er als Phasenwert
+  // erhalten soll. `gridReading` ist die gesamte auszuregelnde Netzleistung.
+  // `weight` erlaubt eine ungleiche Aufteilung (Standard 1 = gleichmäßig).
+  // Registriert/aktualisiert einen pollenden Speicher und gibt das GRID-READING
+  // (Delta) zurück, das dieser Speicher auf seiner Phase erhalten soll. Der
+  // Speicher rechnet intern `neue_leistung = reportedPower + reading`, landet also
+  // auf einem absoluten Ziel.
+  //
+  // Kernidee (wie AstraMeter): Nicht die rohe Netzabweichung an jeden Speicher
+  // geben – das ließe mehrere Speicher gleichzeitig überschwingen und
+  // gegeneinander arbeiten. Stattdessen ein ABSOLUTES Gesamtziel bilden und
+  // gewichtet aufteilen:
+  //   gesamtLeistungIst  = Summe der aktuell gemeldeten Speicherleistungen
+  //   gesamtZiel         = gesamtLeistungIst + gridReading
+  //       (um die Netzabweichung gridReading auszugleichen, muss die kombinierte
+  //        Speicherleistung um genau gridReading steigen)
+  //   zielAnteil_i       = gesamtZiel * gewicht_i / gesamtGewicht
+  //   reading_i          = zielAnteil_i − reportedPower_i   (Delta an Speicher i)
+  //
+  // `reportedPower`/`gridReading` teilen dieselbe Vorzeichen-/Einheiten-Basis
+  // (W): positiver Netzwert = Bezug (Speicher soll mehr liefern), negativer =
+  // Überschuss (Speicher soll laden / weniger liefern).
+  report(
+    ip: string,
+    phase: string,
+    reportedPower: number,
+    gridReading: number,
+    weight = 1,
+    damping?: Daempfung,
+  ): number {
+    const now = Date.now();
+    // Begrenzt den finalen CT-Wert je nach Modus. Konvention: negative Werte laden
+    // den Speicher, positive entladen ihn.
+    //  - "kein AC-Laden"   (noAcCharge):    negative Werte -> 0 (Entladen bleibt).
+    //  - "kein AC-Entladen" (noAcDischarge): positive Werte -> 0 (Laden bleibt).
+    // Beide werden auf jeden Rückgabepfad angewendet (clamp kombiniert beide).
+    const clamp = (v: number): number => {
+      let r = v;
+      if (damping?.noAcCharge && r < 0) r = 0;
+      if (damping?.noAcDischarge && r > 0) r = 0;
+      return r;
+    };
+
+    const clampNoAcCharge = clamp;
+    if (damping?.fadeout) return this.fahreAufNull(ip, phase, reportedPower, gridReading, weight, damping, now);
+
+    this.fadeoutActive = false;
+    // Totband: Liegt die Netzabweichung betragsmäßig unter der Schwelle, gar
+    // nicht nachregeln – verhindert das „Jagen" um den Nullpunkt. Wird auf die
+    // rohe Netzabweichung angewandt, bevor daraus ein Ziel wird.
+    const deadband = damping?.deadbandW ?? 0;
+    if (deadband > 0 && Math.abs(gridReading) < deadband) {
+      gridReading = 0;
+    }
+    this.lastGridReading = gridReading;
+    const eintrag = this.registriere(ip, phase, reportedPower, weight, now);
 
     // Im Inspektionsmodus (Phase noch nicht bestimmt) kein Ziel vorgeben.
     if (phase !== "A" && phase !== "B" && phase !== "C" && phase !== "D") return 0;
@@ -380,40 +741,7 @@ export class CtBalancer {
     // aktiven Speicher). Das ist der Bezugspunkt für das absolute Gesamtziel.
     const gesamtIst = active.reduce((s, x) => s + x.reportedPower, 0);
 
-    // Randfall "internes Nachladen": Ein AC-Speicher lädt bei/nahe seinem Minimum
-    // selbsttätig nach (Marstek-intern, Standbyverlust-Ausgleich), OBWOHL FLUX ihm
-    // kein Ladeziel gegeben hat. Diese interne Ladeleistung darf NICHT über das
-    // Gesamtziel auf die anderen Speicher verteilt werden – sonst fängt der zweite
-    // Speicher ebenfalls an zu laden, der DC-Speicher kommt mit dem Entladen nicht
-    // mehr nach und es entsteht unnötiger Netzbezug. Solche intern ladenden
-    // Speicher werden daher aus der Ziel-Bildung herausgerechnet (ihre Ladung wird
-    // als "gegeben" akzeptiert, erzeugt aber keine Nachfrage für die anderen).
-    let internLadeLeistung = 0;
-    for (const x of active) {
-      const laedtIntern =
-        x.reportedPower < -SAT_GAP_W && // lädt real
-        x.lastTargetShare > -SAT_GAP_W; // aber FLUX wollte das nicht (kein Ladeziel)
-      if (laedtIntern) internLadeLeistung += x.reportedPower; // negativ (Ladung)
-    }
-
-    // Absolutes Gesamtziel: aktuelle Speicherleistung plus auszugleichende
-    // Netzabweichung. Die interne Ladeleistung wird kompensiert, damit sie das
-    // Ziel (und damit die Verteilung auf die anderen Speicher) nicht verzerrt.
-    let gesamtZiel = gesamtIst + gridReading - internLadeLeistung;
-
-    // Gesamtlimit ("Max. Leistung" der Senke): begrenzt die kombinierte
-    // Batterieleistung ALLER Speicher symmetrisch (±maxTotalW). Anders als das
-    // Klemmen der reinen Netzabweichung (gridReading) begrenzt dies das absolute
-    // Ziel – erst dadurch wirkt die Einstellung als echte obere Leistungsgrenze
-    // für den Multi-Speicher-Verbund (Laden wie Entladen). 0/undefined = aus.
-    const maxTotal = damping?.maxTotalW && damping.maxTotalW > 0 ? damping.maxTotalW : 0;
-    if (maxTotal > 0) {
-      if (gesamtZiel > maxTotal) {
-        gesamtZiel = maxTotal;
-      } else if (gesamtZiel < -maxTotal) {
-        gesamtZiel = -maxTotal;
-      }
-    }
+    const gesamtZiel = gesamtzielVon(active, gesamtIst, gridReading, damping);
 
     // --- Sättigungs-Erkennung je Speicher aktualisieren ---
     // Ein Speicher ist gesättigt, wenn er dem geforderten Ziel in einer Richtung
@@ -430,166 +758,7 @@ export class CtBalancer {
     // nicht über seine Grenze und kann daher nie beweisen, dass er mehr könnte).
     const zielUnerfuellt = Math.abs(gesamtZiel) > Math.abs(gesamtIst) + SAT_GAP_W;
 
-    for (const verbraucher of active) {
-      const tgt = verbraucher.lastTargetShare;
-      const gemeldet = verbraucher.reportedPower;
-      // Bewegt sich der Speicher noch spürbar Richtung seines letzten Ziels, ist
-      // ein Rückstand die gewollte Slew-Rate-Rampe (maxStep) – KEINE Sättigung.
-      // Nur wenn er trotz Rückstand STAGNIERT, ist die technische Grenze erreicht.
-      const prev = verbraucher.prevReportedPower;
-      const fortschritt = prev == null ? 0 : Math.abs(gemeldet - prev);
-      const nochInBewegung = verbraucher.lastStepLimited === true && fortschritt > SAT_GAP_W / 2;
-      verbraucher.prevReportedPower = gemeldet;
-      if (nochInBewegung) {
-        verbraucher.satChargeCount = 0;
-        verbraucher.satDischargeCount = 0;
-        continue;
-      }
-
-      // Grenzen-Lockerung (deckt zwei Fälle ab):
-      //  (a) Gesamtziel unerfüllt UND Speicher klebt an seiner Grenze (Henne-Ei:
-      //      er darf nicht drüber, kann also nie mehr beweisen).
-      //  (b) Gesamtziel zwar erfüllt (ein anderer Speicher deckt den Rest), aber
-      //      dieser Speicher liegt unter seinem FAIREN, gewichtsproportionalen
-      //      Anteil – dann ist die Verteilung unnötig schief. Auch hier die Grenze
-      //      probeweise anheben, damit sich beide Speicher angleichen können.
-      // In beiden Fällen wird die Grenze in kleinen Schritten gelockert; kann der
-      // Speicher real nicht mehr, wird sie sofort wieder auf den echten Wert
-      // gelernt (stabil, keine Oszillation).
-      const fairerAnteil =
-        totalWeight > 0 ? (Math.abs(gesamtZiel) * (verbraucher.weight > 0 ? verbraucher.weight : 0)) / totalWeight : 0;
-      const unterFairemAnteil = Math.abs(gemeldet) + SAT_GAP_W < fairerAnteil;
-      const probe = SAT_CAP_MARGIN_W + (damping?.maxStepW ?? 0);
-      if (zielUnerfuellt || unterFairemAnteil) {
-        // Wichtig: Ist das GESAMTZIEL unerfüllt (kein anderer Speicher kann den
-        // Rest liefern – z.B. weil er leer ist), muss ein an seiner Grenze
-        // klebender Speicher die Grenze anheben dürfen, AUCH wenn er damit über
-        // seinen gewichtsproportional "fairen" Anteil hinausgeht. Der faire
-        // Anteil berücksichtigt die Gewichte aller Speicher (inkl. der leeren);
-        // ein leerer Speicher senkt den fairen Anteil der anderen künstlich, was
-        // sonst verhindern würde, dass ein Speicher seine Grenze nach oben lernt.
-        // Nur im reinen Angleichungsfall (Ziel erfüllt, nur Verteilung schief)
-        // gilt die faire-Anteil-Schranke, damit sich niemand grundlos hochschraubt.
-        const dischargeDarfHoch =
-          zielUnerfuellt || (verbraucher.capDischargeW != null && verbraucher.capDischargeW < fairerAnteil);
-        const chargeDarfHoch =
-          zielUnerfuellt || (verbraucher.capChargeW != null && verbraucher.capChargeW < fairerAnteil);
-        // Im alternierenden Modus die Entlade-Grenze NICHT über die real
-        // gelieferte Leistung hinaus hochtasten: Klebt der aktive Speicher an z.B.
-        // 2500 W, ist das seine echte Grenze – ein weiteres Anheben (auf Verdacht)
-        // würde ihm ein Ziel geben, das er nicht liefert, und der Fehlbetrag ginge
-        // als Netzbezug durch, statt dem zweiten Speicher zugewiesen zu werden.
-        // Nur anheben, wenn er die Grenze tatsächlich ERREICHT/überschreitet (rp
-        // liegt an der Grenze) UND im Vergleich zum Vorzyklus noch steigt.
-        const altModus = damping?.alternierendeEntladung === true;
-        const stiegNoch = prev != null && gemeldet - prev > SAT_GAP_W / 2;
-        const dischargeHochOk = altModus
-          ? gemeldet >= verbraucher.capDischargeW! - SAT_GAP_W && stiegNoch
-          : gemeldet >= (verbraucher.capDischargeW ?? 0) - SAT_GAP_W;
-        if (verbraucher.capDischargeW != null && dischargeDarfHoch && dischargeHochOk) {
-          verbraucher.capDischargeW += probe;
-          verbraucher.satDischargeCount = 0;
-        }
-        if (
-          verbraucher.capChargeW != null &&
-          chargeDarfHoch &&
-          Math.abs(gemeldet) >= verbraucher.capChargeW - SAT_GAP_W
-        ) {
-          verbraucher.capChargeW += probe;
-          verbraucher.satChargeCount = 0;
-        }
-      }
-
-      // Laderichtung (negativ = laden).
-      if (tgt < -SAT_GAP_W && gemeldet > tgt + SAT_GAP_W) {
-        // Ziel fordert mehr Laden, Speicher zieht nicht mit -> Richtung Sättigung.
-        verbraucher.satChargeCount++;
-        if (verbraucher.satChargeCount >= SAT_CONFIRM_COUNT) {
-          // Grenze auf den (betragsmäßig größten beobachteten) Wert setzen. Nicht
-          // nach unten korrigieren, solange er an der Grenze klebt.
-          const beobachtet = Math.abs(gemeldet) + SAT_CAP_MARGIN_W;
-          verbraucher.capChargeW =
-            verbraucher.capChargeW == null ? beobachtet : Math.max(verbraucher.capChargeW, beobachtet);
-        }
-      }
-
-      // Grenze verwerfen NUR, wenn der Speicher deutlich MEHR lädt als die
-      // gelernte Grenze (Grenze real gestiegen, z. B. SoC gesunken). Ein Speicher
-      // bei/nahe 0 gilt NICHT als "Richtungswechsel": lädt er trotz Ladeziel
-      // nicht (voll), ist das gerade der Sättigungsfall (cap ~ 0), der bestehen
-      // bleiben muss, damit der andere Speicher den Überschuss übernimmt.
-      if (verbraucher.capChargeW != null && Math.abs(gemeldet) > verbraucher.capChargeW + SAT_GAP_W && gemeldet < 0) {
-        verbraucher.capChargeW = undefined;
-        verbraucher.satChargeCount = 0;
-      }
-      // Grenze nach UNTEN nachführen: Ist der Speicher an seiner Ladegrenze
-      // gekappt, liefert aber real dauerhaft deutlich WENIGER (z. B. Aufnahme
-      // fällt gegen Ladeende), sinkt seine echte Grenze. NUR anpassen, wenn das
-      // Gesamtziel bereits erfüllt ist – sonst würde die Nachführung nach unten
-      // gegen das probeweise Anheben (oben) arbeiten und beide Effekte heben sich
-      // auf, der Speicher bliebe festgenagelt.
-      const bewegtSichRunter = prev != null && prev - gemeldet > SAT_GAP_W / 2;
-      if (
-        !zielUnerfuellt &&
-        !unterFairemAnteil &&
-        !bewegtSichRunter &&
-        verbraucher.capChargeW != null &&
-        verbraucher.lastReading != null
-      ) {
-        const tgtNegativGenug = verbraucher.lastTargetShare < -SAT_GAP_W;
-        const liefertDeutlichWeniger = Math.abs(gemeldet) + SAT_GAP_W < verbraucher.capChargeW;
-        if (tgtNegativGenug && liefertDeutlichWeniger) {
-          verbraucher.capChargeW = Math.max(0, Math.abs(gemeldet) + SAT_CAP_MARGIN_W);
-        }
-      }
-
-      // Entladerichtung (positiv = entladen).
-      // Im alternierenden Modus wird die Grenze schneller gelernt (weniger
-      // Bestätigungszyklen), damit bei zu hoher Last der zweite Speicher rasch
-      // einspringt und kein längerer Netzbezug entsteht. Im Parallelmodus bleibt
-      // die vorsichtigere Glättung (SAT_CONFIRM_COUNT), da dort kein einzelner
-      // Speicher die Last allein stemmen soll.
-      const confirmSchwelle = damping?.alternierendeEntladung ? 2 : SAT_CONFIRM_COUNT;
-      // Im alternierenden Modus muss der aktive Speicher DEUTLICHER hinter dem Ziel
-      // zurückbleiben, bevor eine Entladegrenze gelernt wird – sonst wird schon bei
-      // normaler Regelträgheit (wenige Watt Rückstand) eine zu niedrige Grenze
-      // gelernt und der zweite Speicher unnötig zugezogen. Größerer Abstand = der
-      // aktive muss real am Anschlag hängen, nicht nur kurz nachhinken.
-      const satAbstand = damping?.alternierendeEntladung ? SAT_GAP_W + ALT_REST_MIN_W : SAT_GAP_W;
-      if (tgt > SAT_GAP_W && gemeldet < tgt - satAbstand) {
-        verbraucher.satDischargeCount++;
-        if (verbraucher.satDischargeCount >= confirmSchwelle) {
-          const beobachtet = Math.abs(gemeldet) + SAT_CAP_MARGIN_W;
-          verbraucher.capDischargeW =
-            verbraucher.capDischargeW == null ? beobachtet : Math.max(verbraucher.capDischargeW, beobachtet);
-        }
-      } else if (damping?.alternierendeEntladung) {
-        // Innerhalb der Toleranz -> Zähler zurücksetzen (kein schleichendes Lernen).
-        verbraucher.satDischargeCount = 0;
-      }
-
-      if (
-        verbraucher.capDischargeW != null &&
-        Math.abs(gemeldet) > verbraucher.capDischargeW + SAT_GAP_W &&
-        gemeldet > 0
-      ) {
-        verbraucher.capDischargeW = undefined;
-        verbraucher.satDischargeCount = 0;
-      }
-      // Nachführung nach unten NUR, wenn der Speicher stabil unter seiner Grenze
-      // liegt – nicht, während er sich per Slew-Rate noch Richtung eines höheren
-      // Ziels hochbewegt. Sonst würde die Grenze das eigene Hochrampen abwürgen
-      // und der Speicher bliebe unter seinem fairen Anteil kleben (Ungleich-
-      // verteilung, obwohl beide Speicher genug SoC haben).
-      const bewegtSichHoch = prev != null && gemeldet - prev > SAT_GAP_W / 2;
-      if (!zielUnerfuellt && !unterFairemAnteil && !bewegtSichHoch && verbraucher.capDischargeW != null) {
-        const tgtPositivGenug = verbraucher.lastTargetShare > SAT_GAP_W;
-        const liefertDeutlichWeniger = Math.abs(gemeldet) + SAT_GAP_W < verbraucher.capDischargeW;
-        if (tgtPositivGenug && liefertDeutlichWeniger) {
-          verbraucher.capDischargeW = Math.max(0, Math.abs(gemeldet) + SAT_CAP_MARGIN_W);
-        }
-      }
-    }
+    for (const verbraucher of active) lerneGrenzen(verbraucher, { gesamtZiel, totalWeight, zielUnerfuellt, damping });
 
     // --- Aufteilung des Gesamtziels auf die Speicher ---
     // Standard: Water-Filling (gewichtsproportional mit Kappung an Grenzen).
@@ -627,106 +796,20 @@ export class CtBalancer {
     // Grid-Reading = Delta zwischen Zielanteil und aktueller Leistung.
     let reading = zielAnteil - reportedPower;
 
-    // --- Entkoppelte Dämpfung der Umverteilung zwischen mehreren Speichern ---
-    // Problem: Ist das GESAMTZIEL bereits grob erreicht (Netz nahe ausgeregelt),
-    // besteht ein verbleibendes Delta nur noch daraus, die Speicher ins richtige
-    // VERHAELTNIS zu bringen. Wird dieses Delta mit der vollen (schnellen)
-    // Netz-Slew-Rate (maxStep) gesendet, schaukeln sich zwei Speicher gegenseitig
-    // auf (der eine bekommt +, der andere − in voller Hoehe, bei jedem Poll).
-    // Loesung: Solange die Netzabweichung klein ist, wird die Umverteilung
-    //   (a) innerhalb eines Toleranzbands gar nicht angetastet und
-    //   (b) darueber hinaus nur in kleinen Schritten (balanceStepW) nachgefuehrt.
-    // Echte, groessere Netzaenderungen (gesamtZiel bewegt sich deutlich) laufen
-    // weiterhin ueber die schnelle maxStep-Rampe.
-    const balanceStep = damping?.balanceStepW ?? 0; // 0 = Feature aus
-    const balanceTol = damping?.balanceToleranceW ?? 0; // Totband der Umverteilung
-    if (balanceStep > 0 && active.length > 1 && !inaktivHerunter) {
-      // Netzabweichung (wie weit ist die Summe der Speicher vom Gesamtziel weg).
-      const netzFehler = Math.abs(gesamtZiel - gesamtIst);
-      // "Eingeschwungen" = die Summe stimmt bis auf ein kleines Band. Dann ist ein
-      // verbleibendes reading reine Umverteilung. Das Band koppelt sich an das
-      // groessere aus Balance-Toleranz und Deadband, mind. aber SAT_GAP_W.
-      const eingeschwungen = netzFehler <= Math.max(balanceTol, damping?.deadbandW ?? 0, SAT_GAP_W);
-      if (eingeschwungen) {
-        if (Math.abs(reading) <= balanceTol) {
-          // Innerhalb des Toleranzbands: Verhaeltnis gilt als "gut genug" -> Ruhe.
-          reading = 0;
-        } else {
-          // Ausserhalb: nur langsam angleichen (kleiner Umverteilungsschritt).
-          if (reading > balanceStep) {
-            reading = balanceStep;
-          } else if (reading < -balanceStep) {
-            reading = -balanceStep;
-          }
-        }
-      }
+    if (!inaktivHerunter) {
+      reading = daempfeUmverteilung(reading, active.length, Math.abs(gesamtZiel - gesamtIst), damping);
     }
 
-    // --- Frische-Prüfung des Netz-Sollwerts (Anti-Überschwingen um 0) ---
-    // Der Speicher pollt das CT typischerweise schneller (~1/s), als die
-    // Netzmessung (Shelly) frische Werte liefert (~2 s). Ist der gridReading seit
-    // der letzten Abfrage DIESES Speichers unverändert, stammt er noch aus
-    // demselben Messzyklus: die Wirkung einer bereits gesendeten Korrektur ist im
-    // Netzwert noch nicht sichtbar. Ein weiteres volles Delta würde dann auf einen
-    // veralteten Netzwert aufsetzen (Doppelzählung) und den Speicher über sein Ziel
-    // hinaustreiben -> Überschwingen, gefolgt von Gegenkorrektur beim nächsten
-    // frischen Wert = Pendeln um den Nullpunkt.
-    // Daher: bei unveränderter (blinder) Messung das Delta unterdrücken – der
-    // Speicher hält seine aktuelle Leistung, bis eine frische Messung vorliegt.
-    // Sicherung: bleibt der Wert über mehrere Polls konstant (echtes stationäres
-    // Netz), wird nach STALE_ALLOW_AFTER wieder ein Delta zugelassen, damit ein
-    // real konstanter Bedarf weiterhin ausgeregelt werden kann.
-    const STALE_ALLOW_AFTER = 2;
     // "Weit vom Ziel entfernt": der Speicher liefert/lädt noch deutlich zu wenig
     // gegenüber seinem Zielanteil. Dann ist ein konstanter Netzwert KEIN Messverzug,
     // sondern ein real anstehender, noch nicht gedeckter Bedarf – die Dämpfung darf
     // das nötige Delta hier NICHT auf 0 bremsen (sonst läuft die (Ent-)Ladung nie an).
     const zielFehlerRoh = Math.abs(zielAnteil - reportedPower);
     const weitVomZiel = zielFehlerRoh > Math.max(2 * (damping?.deadbandW ?? 0), damping?.maxStepW ?? 0, 40);
-    const readingUnveraendert =
-      eintrag.lastGridReadingSeen != null && Math.abs(gridReading - eintrag.lastGridReadingSeen) < 1;
-    if (readingUnveraendert && !inaktivHerunter && !weitVomZiel) {
-      eintrag.staleReadingCount = (eintrag.staleReadingCount ?? 0) + 1;
-      if (eintrag.staleReadingCount <= STALE_ALLOW_AFTER) {
-        // Blinde Messung: kein neues Delta – Speicher soll seine bereits
-        // eingeleitete Änderung erst real wirksam werden lassen.
-        reading = 0;
-      }
-      // Nach STALE_ALLOW_AFTER blinden Polls: Delta wieder zulassen (Wert bleibt
-      // real konstant -> es ist eine echte, zu deckende Last, kein Messverzug).
-    } else {
-      // Frische Messung -> Zähler zurücksetzen, volle Reaktion erlaubt.
-      eintrag.staleReadingCount = 0;
-    }
+    if (messungIstBlind(eintrag, gridReading, !inaktivHerunter && !weitVomZiel)) reading = 0;
 
-    eintrag.lastGridReadingSeen = gridReading;
-
-    // --- In-Flight-Delta-Erkennung ---------------------------------------------
-    // Hat der Speicher ein zuvor gesendetes Delta noch nicht sichtbar umgesetzt, wird
-    // KEIN neues Delta nachgelegt. So stauen sich keine Kommandos in der trägen
-    // Firmware-Rampe auf (Ursache des Überschwingens). Umsetzung gilt als erfolgt,
-    // wenn sich reportedPower seit dem Senden um mindestens inFlightToleranz·|Delta|
-    // in die kommandierte Richtung bewegt hat. Nach inFlightMaxWarten Polls wird
-    // wieder ein Delta zugelassen (Absicherung gegen Einfrieren bei Sättigung).
     const inFlightTol = damping?.inFlightToleranz; // 0..1; undefined/<=0 = Feature aus
-    const inFlightMaxWarten = damping?.inFlightMaxWarten ?? 3;
-    if (inFlightTol != null && inFlightTol > 0 && (eintrag.inFlightDelta ?? 0) !== 0 && !weitVomZiel) {
-      const dprev = eintrag.inFlightDelta as number;
-      const bewegung = reportedPower - (eintrag.inFlightBasePower ?? reportedPower);
-      // Fortschritt in kommandierter Richtung (gleiches Vorzeichen wie das Delta).
-      const fortschritt = dprev > 0 ? bewegung : -bewegung;
-      const umgesetzt = fortschritt >= inFlightTol * Math.abs(dprev);
-      const wartet = (eintrag.inFlightWaitCount ?? 0) + 1;
-      if (!umgesetzt && wartet <= inFlightMaxWarten) {
-        // Kommando noch in flight -> kein neues Delta senden, warten.
-        reading = 0;
-        eintrag.inFlightWaitCount = wartet;
-      } else {
-        // Umgesetzt oder Wartezeit abgelaufen -> offenes Delta schließen.
-        eintrag.inFlightDelta = 0;
-        eintrag.inFlightWaitCount = 0;
-      }
-    }
+    if (!weitVomZiel && wartetAufUmsetzung(eintrag, reportedPower, damping)) reading = 0;
 
     // Pacing/Slew-Rate: den pro Poll gesendeten Delta betragsmäßig begrenzen,
     // damit die beschleunigende Firmware-Rampe bei Messverzögerung nicht

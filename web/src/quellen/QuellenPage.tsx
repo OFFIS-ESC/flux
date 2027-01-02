@@ -52,20 +52,58 @@ const hole = async (u: string) => {
   return r.json();
 };
 
-export function QuellenPage() {
-  const [stand, setStand] = useState<Quelle[] | null>(null); // zuletzt gespeichert
-  const [entwurf, setEntwurf] = useState<Quelle[] | null>(null); // null = nichts geändert
-  const [fehler, setFehler] = useState(false);
-  const [raeume, setRaeume] = useState<string[] | null>(null);
-  const [profile, setProfile] = useState<string[]>([]);
-  const [suche, setSuche] = useState("");
-  const [gruppe, setGruppe] = useState("");
-  const [neu, setNeu] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
-  const schliesseMeldung = useCallback(() => setMeldung(null), []);
+// Suchfeld und Auswahl der Gruppe.
+function Suche({
+  quellen,
+  suche,
+  setSuche,
+  gruppe,
+  setGruppe,
+  ort,
+}: {
+  quellen: Quelle[];
+  suche: string;
+  setSuche: React.Dispatch<React.SetStateAction<string>>;
+  gruppe: string;
+  setGruppe: React.Dispatch<React.SetStateAction<string>>;
+  ort: (s: Quelle) => (typeof ABSCHNITTE)[number];
+}) {
+  return (
+    <Karte>
+      <div className="ui-reihe">
+        <input
+          type="search"
+          className="ui-eingabe"
+          style={{ flex: "2 1 200px" }}
+          aria-label="Quelle suchen"
+          placeholder={`${quellen.length} Quellen durchsuchen`}
+          value={suche}
+          onChange={(e) => setSuche(e.target.value)}
+        />
+        <select
+          className="ui-auswahl"
+          style={{ flex: "1 1 170px" }}
+          aria-label="Bereich"
+          value={gruppe}
+          onChange={(e) => setGruppe(e.target.value)}
+        >
+          <option value="">Alle Bereiche</option>
+          {ABSCHNITTE.filter((g) => quellen.some((s) => ort(s) === g)).map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </select>
+      </div>
+    </Karte>
+  );
+}
+
+// Erklärung zu jeder Quelle, die gerade nicht antwortet.
+function useStoerungen() {
   // Was mit einer Quelle gerade nicht stimmt, steht gleich bei ihr und nicht nur unter Status.
   const [stoer, setStoer] = useState<Record<string, Erklaerung>>({});
+
   useEffect(() => {
     const ladeWerte = () =>
       fetch("api/state")
@@ -91,6 +129,142 @@ export function QuellenPage() {
     const wecker = setInterval(ladeWerte, 10_000);
     return () => clearInterval(wecker);
   }, []);
+
+  return stoer;
+}
+
+// Was quellenSpeichern braucht.
+interface QuellenSpeichernAngaben {
+  offen: boolean;
+  stand: Quelle[] | null;
+  konflikt: string | null;
+  setMeldung: React.Dispatch<React.SetStateAction<Rueckmeldung | null>>;
+  setBusy: React.Dispatch<React.SetStateAction<boolean>>;
+  entwurf: Quelle[] | null;
+  zuord: Record<string, string>;
+  quellen: Quelle[];
+  setStand: React.Dispatch<React.SetStateAction<Quelle[] | null>>;
+  setEntwurf: React.Dispatch<React.SetStateAction<Quelle[] | null>>;
+  setZuord: React.Dispatch<React.SetStateAction<Record<string, string>>>;
+  ladeAnlage: () => Promise<void>;
+  raeume: string[] | null;
+  setRaeume: React.Dispatch<React.SetStateAction<string[] | null>>;
+  setNeu: React.Dispatch<React.SetStateAction<string>>;
+  lade: () => Promise<void>;
+}
+
+// Prüft und speichert die Quellen, danach ihre Zuordnung zu den Geräten der Anlage.
+function quellenSpeichern({
+  offen,
+  stand,
+  konflikt,
+  setMeldung,
+  setBusy,
+  entwurf,
+  zuord,
+  quellen,
+  setStand,
+  setEntwurf,
+  setZuord,
+  ladeAnlage,
+  raeume,
+  setRaeume,
+  setNeu,
+  lade,
+}: QuellenSpeichernAngaben) {
+  const speichern = async () => {
+    if (!offen || !stand) return;
+    if (konflikt) {
+      return setMeldung({
+        ok: false,
+        text: "Nicht gespeichert. Bitte zuerst den Hinweis zu den Netz-Quellen oben auf der Seite beheben.",
+      });
+    }
+
+    setBusy(true);
+    try {
+      const jetzt = await hole("api/sources");
+      if (
+        JSON.stringify(jetzt) !== JSON.stringify(stand) &&
+        !window.confirm(
+          "Die Quellen wurden inzwischen an anderer Stelle geändert. Trotzdem speichern und diese Änderungen überschreiben?",
+        )
+      ) {
+        setBusy(false);
+        return;
+      }
+    } catch {
+      setMeldung({ ok: false, text: "Nicht gespeichert: FLUX ist nicht erreichbar." });
+      setBusy(false);
+      return;
+    }
+
+    const ergebnis = entwurf ? await sende("api/sources", { sources: entwurf }) : { ok: true };
+    if (ergebnis.ok && Object.keys(zuord).length) {
+      const vorhanden = new Set(quellen.map((s) => s.id));
+      const zuordnungen = Object.fromEntries(Object.entries(zuord).filter(([q]) => vorhanden.has(q)));
+      const ergebnisAnlage = await hole("api/anlage")
+        .then((j) => sende("api/anlage", { anlage: verknuepfeAlle(j.anlage, zuordnungen) }))
+        .catch(() => ({ ok: false }));
+
+      if (!ergebnisAnlage.ok) {
+        if (entwurf) {
+          setStand(entwurf);
+          setEntwurf(null);
+        }
+        setMeldung({
+          ok: false,
+          text: "Die Quellen sind gespeichert, die Zuordnung zu den Geräten noch nicht. Bitte noch einmal speichern.",
+        });
+        setBusy(false);
+        return;
+      }
+
+      setZuord({});
+      void ladeAnlage();
+    }
+
+    if (ergebnis.ok) {
+      const neueRaeume =
+        raeume && entwurf
+          ? [...new Set(entwurf.map((s) => s.room?.trim()).filter((x): x is string => !!x && !raeume.includes(x)))]
+          : [];
+      if (raeume && neueRaeume.length) {
+        const alle = [...raeume, ...neueRaeume];
+        if ((await sende("api/rooms", { rooms: alle })).ok) setRaeume(alle);
+      }
+      if (entwurf) setStand(entwurf);
+      setEntwurf(null);
+      setNeu("");
+      lade();
+    }
+
+    setMeldung(
+      ergebnis.ok
+        ? { ok: true, text: "Gespeichert." }
+        : { ok: false, text: `Nicht gespeichert: ${"error" in ergebnis ? ergebnis.error : ""}` },
+    );
+
+    setBusy(false);
+  };
+
+  return { speichern };
+}
+
+export function QuellenPage() {
+  const [stand, setStand] = useState<Quelle[] | null>(null); // zuletzt gespeichert
+  const [entwurf, setEntwurf] = useState<Quelle[] | null>(null); // null = nichts geändert
+  const [fehler, setFehler] = useState(false);
+  const [raeume, setRaeume] = useState<string[] | null>(null);
+  const [profile, setProfile] = useState<string[]>([]);
+  const [suche, setSuche] = useState("");
+  const [gruppe, setGruppe] = useState("");
+  const [neu, setNeu] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
+  const schliesseMeldung = useCallback(() => setMeldung(null), []);
+
+  const stoer = useStoerungen();
 
   // Schlägt das Laden fehl, bleibt die Seite gesperrt: Sonst würde Speichern alle
   // Quellen durch eine leere Liste ersetzen.
@@ -207,81 +381,24 @@ export function QuellenPage() {
   };
 
   const konflikt = netzKonflikt(quellen);
-  const speichern = async () => {
-    if (!offen || !stand) return;
-    if (konflikt) {
-      return setMeldung({
-        ok: false,
-        text: "Nicht gespeichert. Bitte zuerst den Hinweis zu den Netz-Quellen oben auf der Seite beheben.",
-      });
-    }
-
-    setBusy(true);
-    try {
-      const jetzt = await hole("api/sources");
-      if (
-        JSON.stringify(jetzt) !== JSON.stringify(stand) &&
-        !window.confirm(
-          "Die Quellen wurden inzwischen an anderer Stelle geändert. Trotzdem speichern und diese Änderungen überschreiben?",
-        )
-      ) {
-        setBusy(false);
-        return;
-      }
-    } catch {
-      setMeldung({ ok: false, text: "Nicht gespeichert: FLUX ist nicht erreichbar." });
-      setBusy(false);
-      return;
-    }
-
-    const ergebnis = entwurf ? await sende("api/sources", { sources: entwurf }) : { ok: true };
-    if (ergebnis.ok && Object.keys(zuord).length) {
-      const vorhanden = new Set(quellen.map((s) => s.id));
-      const zuordnungen = Object.fromEntries(Object.entries(zuord).filter(([q]) => vorhanden.has(q)));
-      const ergebnisAnlage = await hole("api/anlage")
-        .then((j) => sende("api/anlage", { anlage: verknuepfeAlle(j.anlage, zuordnungen) }))
-        .catch(() => ({ ok: false }));
-
-      if (!ergebnisAnlage.ok) {
-        if (entwurf) {
-          setStand(entwurf);
-          setEntwurf(null);
-        }
-        setMeldung({
-          ok: false,
-          text: "Die Quellen sind gespeichert, die Zuordnung zu den Geräten noch nicht. Bitte noch einmal speichern.",
-        });
-        setBusy(false);
-        return;
-      }
-
-      setZuord({});
-      void ladeAnlage();
-    }
-
-    if (ergebnis.ok) {
-      const neueRaeume =
-        raeume && entwurf
-          ? [...new Set(entwurf.map((s) => s.room?.trim()).filter((x): x is string => !!x && !raeume.includes(x)))]
-          : [];
-      if (raeume && neueRaeume.length) {
-        const alle = [...raeume, ...neueRaeume];
-        if ((await sende("api/rooms", { rooms: alle })).ok) setRaeume(alle);
-      }
-      if (entwurf) setStand(entwurf);
-      setEntwurf(null);
-      setNeu("");
-      lade();
-    }
-
-    setMeldung(
-      ergebnis.ok
-        ? { ok: true, text: "Gespeichert." }
-        : { ok: false, text: `Nicht gespeichert: ${"error" in ergebnis ? ergebnis.error : ""}` },
-    );
-
-    setBusy(false);
-  };
+  const { speichern } = quellenSpeichern({
+    offen,
+    stand,
+    konflikt,
+    setMeldung,
+    setBusy,
+    entwurf,
+    zuord,
+    quellen,
+    setStand,
+    setEntwurf,
+    setZuord,
+    ladeAnlage,
+    raeume,
+    setRaeume,
+    setNeu,
+    lade,
+  });
 
   const suchtext = suche.trim().toLowerCase();
   const trifft = (s: Quelle) =>
@@ -448,33 +565,7 @@ export function QuellenPage() {
         )
       ) : (
         <>
-          <Karte>
-            <div className="ui-reihe">
-              <input
-                type="search"
-                className="ui-eingabe"
-                style={{ flex: "2 1 200px" }}
-                aria-label="Quelle suchen"
-                placeholder={`${quellen.length} Quellen durchsuchen`}
-                value={suche}
-                onChange={(e) => setSuche(e.target.value)}
-              />
-              <select
-                className="ui-auswahl"
-                style={{ flex: "1 1 170px" }}
-                aria-label="Bereich"
-                value={gruppe}
-                onChange={(e) => setGruppe(e.target.value)}
-              >
-                <option value="">Alle Bereiche</option>
-                {ABSCHNITTE.filter((g) => quellen.some((s) => ort(s) === g)).map((g) => (
-                  <option key={g} value={g}>
-                    {g}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </Karte>
+          <Suche quellen={quellen} suche={suche} setSuche={setSuche} gruppe={gruppe} setGruppe={setGruppe} ort={ort} />
           {ABSCHNITTE.map((g) => {
             const z = quellen.filter((s) => !kind.has(s.id) && ort(s) === g && zeigt(s));
             return (

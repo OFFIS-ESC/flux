@@ -470,7 +470,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Gebäude und Anlagen
 
-`web/src/anlage`, 25 Dateien
+`web/src/anlage`, 26 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -494,6 +494,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [anlageStand.tsx](../web/src/anlage/anlageStand.tsx) | Anlagenmodell laden und jede Änderung sofort speichern. |
 | [bauplan.ts](../web/src/anlage/bauplan.ts) | Bauplan für den Grundriss einlesen: Foto, Scan oder PDF. Verkleinert wird im Browser, das Bild liegt danach nur auf dem eigenen Server. |
 | [fluss.ts](../web/src/anlage/fluss.ts) | Vom Zustand der Geräte zu den Leitungen: Wo fließt gerade etwas, und in welche Richtung? Eine Leitung gilt nur dann als aktiv, wenn das aus Messwerten folgt. |
+| [grundrissAktionen.ts](../web/src/anlage/grundrissAktionen.ts) | Was sich auf dem Grundriss tun lässt: Räume ziehen und anlegen, den Bauplan einpassen, Außenflächen übernehmen. |
 | [heizkoerper.ts](../web/src/anlage/heizkoerper.ts) | Normwärmeleistung eines Heizkörpers aus seinen Maßen, bei 75/65/20 °C. Ein Richtwert für alle, die kein Datenblatt haben. Diese Datei importiert nichts, test/heizkoerper.test.ts prüft sie. |
 | [messstellen.ts](../web/src/anlage/messstellen.ts) | Messstellen: Welche Werte gehören zu einem Gerät der Anlage, wofür braucht FLUX sie, und woher kommen sie? |
 | [modell3d.ts](../web/src/anlage/modell3d.ts) | Aus Grundriss, Raumhöhen, Fenstern und Dachangaben wird ein räumliches Modell des Hauses. Hier entsteht nur die Geometrie, gezeichnet wird sie in Haus3D.tsx. Was fehlt oder angenommen ist, steht in `hinweise`, damit niemand eine Annahme für eine Messung hält. |
@@ -647,7 +648,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Gesamtansicht
 
-`web/src/start`, 11 Dateien
+`web/src/start`, 14 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -659,8 +660,11 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [Startseite.tsx](../web/src/start/Startseite.tsx) | Aufteilung der Gesamtansicht. Am Handy drei Seiten zum Wischen, in der Mitte die Stromflüsse. Am Rechner stehen die Kacheln links und rechts daneben, in schmalen Fenstern darunter. Das entscheidet allein die Breite, siehe ui.css (.st). |
 | [geraeteStaende.ts](../web/src/start/geraeteStaende.ts) | Holt den Stand aller Geräte, Regeln und Schalter für die Kacheln der Gesamtansicht. |
 | [kachelTypen.ts](../web/src/start/kachelTypen.ts) | Was die Kacheln der Gesamtansicht beschreibt: gespeicherte Angaben, Ordner, Regeln und Schalter. |
+| [kachelVerwaltung.ts](../web/src/start/kachelVerwaltung.ts) | Kacheln und Ordner der Gesamtansicht: laden, speichern, anlegen, löschen und umsortieren. |
+| [kachelZeichner.tsx](../web/src/start/kachelZeichner.tsx) | Kacheln und Ordner der Gesamtansicht zeichnen. |
 | [kacheln.tsx](../web/src/start/kacheln.tsx) | So sieht jede Art von Kachel aus: eine Funktion je Gerät, Regel, Szene oder Link. Den Stand der Geräte und die Befehle bekommen sie als `umfeld` aus RunningRuleTiles.tsx. |
 | [positions.ts](../web/src/start/positions.ts) | Exakte Overlay-Positionen aus dem ESP32-CSS (Container = 800px breit). top/right in px, relativ zum .container. |
+| [schaltbefehle.ts](../web/src/start/schaltbefehle.ts) | Was beim Tippen auf eine Kachel an die Geräte geht. |
 | [startseiten.ts](../web/src/start/startseiten.ts) | Auf welcher Seite der Gesamtansicht steht eine Kachel oder ein Ordner, links oder rechts neben den Stromflüssen? Gespeichert ist das bei der Kachel und beim obersten Ordner. Was in einem Ordner liegt, gehört zu dessen Seite. |
 
 ## Oberfläche: Strom

@@ -32,6 +32,87 @@ const TEXTE: Record<string, string> = {
   SetMainSchedule: "Aus lassen, wenn der Fahrplan von FLUX genutzt wird",
 };
 
+// Schickt einen Befehl und meldet das Ergebnis. `gut` ist der Text bei Erfolg.
+type Tue = (befehl: () => Promise<any>, gut: (r: any) => string) => Promise<boolean>;
+
+// Alle Eingriffe von FLUX zurücknehmen.
+function Normalzustand({ gesperrt, tue }: { gesperrt: boolean; tue: Tue }) {
+  return (
+    <details className="ui-karte ui-klapp">
+      <summary>Auf Normalzustand zurücksetzen</summary>
+      <p>
+        Falls eine Einstellung nicht funktioniert: Die Wärmepumpe wird eingeschaltet und auf Heizen mit Warmwasser
+        gestellt. Leisemodus, hohe Leistung und Urlaubsmodus gehen aus, ebenso der Fahrplan. Die Heizkurve bleibt
+        unverändert.
+      </p>
+      <button
+        type="button"
+        className="ui-btn gefahr"
+        style={{ marginTop: 8 }}
+        disabled={gesperrt}
+        onClick={() => {
+          if (confirm("Wärmepumpe auf den Normalzustand zurücksetzen? Der Fahrplan wird dabei ausgeschaltet.")) {
+            tue(
+              () => sende("api/heishamon/safe"),
+              () => "Normalzustand gesendet, Fahrplan ausgeschaltet.",
+            );
+          }
+        }}
+      >
+        Zurücksetzen
+      </button>
+    </details>
+  );
+}
+
+// Zuletzt gesendete Befehle.
+function Befehlsprotokoll({
+  ladeLog,
+  log,
+}: {
+  ladeLog: () => Promise<void>;
+  log: { ts: string; cmd: string; value: string; ok: number; error: string | null }[] | null;
+}) {
+  return (
+    <details
+      className="ui-karte ui-klapp"
+      onToggle={(e) => {
+        if (e.currentTarget.open) ladeLog();
+      }}
+    >
+      <summary>Gesendete Befehle</summary>
+      {!log ? (
+        <div className="ui-leer">Wird geladen …</div>
+      ) : log.length === 0 ? (
+        <div className="ui-leer">Bisher wurde nichts gesendet.</div>
+      ) : (
+        <div className="ui-tabrahmen">
+          <table className="ui-tab">
+            <thead>
+              <tr>
+                <th scope="col">Zeit</th>
+                <th scope="col">Befehl</th>
+                <th scope="col">Wert</th>
+                <th scope="col">Ergebnis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {log.map((l, i) => (
+                <tr key={i}>
+                  <th scope="row">{zeit(l.ts)}</th>
+                  <td>{l.cmd}</td>
+                  <td>{l.value.length > 24 ? "Kurvenwerte" : l.value}</td>
+                  <td className={l.ok ? "ui-gut" : "ui-schlecht"}>{l.ok ? "gesendet" : (l.error ?? "Fehler")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function WpSteuerungPage() {
   const { stand, fehler, laden } = useSteuerung();
   const [meldung, setMeldung] = useState<Rueckmeldung | null>(null);
@@ -84,7 +165,7 @@ export function WpSteuerungPage() {
   const frei = stand?.controlEnabled === true;
   const gesperrt = busy || !frei;
   // Eine Aktion ausführen: Knöpfe sperren, Ergebnis melden, Stand nachladen.
-  const tue = async (befehl: () => Promise<any>, gut: (r: any) => string) => {
+  const tue: Tue = async (befehl, gut) => {
     setBusy(true);
     setMeldung(null);
     const ergebnis = await befehl();
@@ -384,66 +465,8 @@ export function WpSteuerungPage() {
               </div>
             </details>
           </Nur>
-          <details className="ui-karte ui-klapp">
-            <summary>Auf Normalzustand zurücksetzen</summary>
-            <p>
-              Falls eine Einstellung nicht funktioniert: Die Wärmepumpe wird eingeschaltet und auf Heizen mit Warmwasser
-              gestellt. Leisemodus, hohe Leistung und Urlaubsmodus gehen aus, ebenso der Fahrplan. Die Heizkurve bleibt
-              unverändert.
-            </p>
-            <button
-              type="button"
-              className="ui-btn gefahr"
-              style={{ marginTop: 8 }}
-              disabled={gesperrt}
-              onClick={() => {
-                if (confirm("Wärmepumpe auf den Normalzustand zurücksetzen? Der Fahrplan wird dabei ausgeschaltet.")) {
-                  tue(
-                    () => sende("api/heishamon/safe"),
-                    () => "Normalzustand gesendet, Fahrplan ausgeschaltet.",
-                  );
-                }
-              }}
-            >
-              Zurücksetzen
-            </button>
-          </details>
-          <details
-            className="ui-karte ui-klapp"
-            onToggle={(e) => {
-              if (e.currentTarget.open) ladeLog();
-            }}
-          >
-            <summary>Gesendete Befehle</summary>
-            {!log ? (
-              <div className="ui-leer">Wird geladen …</div>
-            ) : log.length === 0 ? (
-              <div className="ui-leer">Bisher wurde nichts gesendet.</div>
-            ) : (
-              <div className="ui-tabrahmen">
-                <table className="ui-tab">
-                  <thead>
-                    <tr>
-                      <th scope="col">Zeit</th>
-                      <th scope="col">Befehl</th>
-                      <th scope="col">Wert</th>
-                      <th scope="col">Ergebnis</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {log.map((l, i) => (
-                      <tr key={i}>
-                        <th scope="row">{zeit(l.ts)}</th>
-                        <td>{l.cmd}</td>
-                        <td>{l.value.length > 24 ? "Kurvenwerte" : l.value}</td>
-                        <td className={l.ok ? "ui-gut" : "ui-schlecht"}>{l.ok ? "gesendet" : (l.error ?? "Fehler")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </details>
+          <Normalzustand gesperrt={gesperrt} tue={tue} />
+          <Befehlsprotokoll ladeLog={ladeLog} log={log} />
         </>
       )}
       <Weblinks roles="heatpump" titel="Weboberfläche der Wärmepumpe" />

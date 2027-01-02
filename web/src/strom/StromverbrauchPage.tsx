@@ -86,6 +86,473 @@ function kostenTeile(kostenAufschluesselung: KostenAufschluesselung): Array<[str
   ).filter((x) => Math.abs(x[1]) > 0.004);
 }
 
+// Karte „Hausverbrauch“: je Viertelstunde, nach Herkunft.
+function Hausverbrauch({
+  einheitWahl,
+  rows,
+  date,
+  verbrauch,
+  xTicks,
+  einheit,
+  nachkommastellen,
+  sichtbare,
+  herkunft,
+  co2Linien,
+  aus,
+  toggle,
+  legende,
+}: {
+  einheitWahl: React.JSX.Element;
+  rows: ViertelstundeEntry[] | null;
+  date: string;
+  verbrauch: number;
+  xTicks: { i: number; l: string }[];
+  einheit: "kW" | "kWh";
+  nachkommastellen: 2 | 3;
+  sichtbare: <T extends { id: string }>(l: T[], pre?: string) => T[];
+  herkunft: BalkenReihe[];
+  co2Linien: {
+    id: string;
+    label: string;
+    farbe: string;
+    werte: (number | null)[];
+    rechts: boolean;
+    nk: number;
+    einheit: string;
+  }[];
+  aus: Set<string>;
+  toggle: (id: string) => void;
+  legende: (
+    l: Array<{ id: string; label: string; farbe: string }>,
+    pre?: string,
+  ) => { id: string; label: string; farbe: string }[];
+}) {
+  return (
+    <Karte
+      titel="Hausverbrauch"
+      rechts={
+        <>
+          {einheitWahl}
+          <ChartDownloadButton dateiname="tagesverlaeufe-hausverbrauch" />
+        </>
+      }
+      info={
+        <p>
+          Verbrauch je Viertelstunde nach Herkunft: direkt aus der PV, aus dem Speicher und aus dem Netz. Die rechte
+          Achse zeigt, wie viel CO₂ im deutschen Netzstrom steckt. „Eigene CO₂-Menge“ ist das, was dein Netzbezug davon
+          verursacht.
+        </p>
+      }
+    >
+      {!rows ? (
+        LAEDT
+      ) : rows.length === 0 ? (
+        <div className="ui-leer">Für diesen Tag liegen noch keine Viertelstundenwerte vor.</div>
+      ) : (
+        <BalkenDiagramm
+          beschreibung={`Hausverbrauch am ${date}, zusammen ${kwh(verbrauch, 2)}`}
+          anzahl={96}
+          xTicks={xTicks}
+          titel={(i) => `${slotTimeRange(i)} Uhr`}
+          einheit={einheit}
+          nachkommastellen={nachkommastellen}
+          summe
+          balken={sichtbare(herkunft)}
+          linien={sichtbare(co2Linien)}
+        />
+      )}
+      {!!rows?.length && (
+        <Legende
+          aus={aus}
+          onToggle={toggle}
+          eintraege={[
+            ...legende(herkunft),
+            ...co2Linien.map((l) => ({ id: l.id, label: l.label, farbe: l.farbe, linie: "" })),
+          ]}
+        />
+      )}
+    </Karte>
+  );
+}
+
+// Karte „Netzbezug und Einspeisung“ je Viertelstunde.
+function NetzUndEinspeisung({
+  rows,
+  date,
+  xTicks,
+  einheit,
+  nachkommastellen,
+  sichtbare,
+  farben,
+  reihe,
+  einsp,
+  aus,
+  toggle,
+  legende,
+}: {
+  rows: ViertelstundeEntry[] | null;
+  date: string;
+  xTicks: { i: number; l: string }[];
+  einheit: "kW" | "kWh";
+  nachkommastellen: 2 | 3;
+  sichtbare: <T extends { id: string }>(l: T[], pre?: string) => T[];
+  farben: { pv: string; sp: string; netz: string; ein: string; epv: string; esp: string };
+  reihe: (f: (r: ViertelstundeEntry) => number) => number[];
+  einsp: BalkenReihe[];
+  aus: Set<string>;
+  toggle: (id: string) => void;
+  legende: (
+    l: Array<{ id: string; label: string; farbe: string }>,
+    pre?: string,
+  ) => { id: string; label: string; farbe: string }[];
+}) {
+  return (
+    <Karte
+      titel="Netzbezug und Einspeisung"
+      rechts={<ChartDownloadButton dateiname="tagesverlaeufe-netzbezug" />}
+      info={
+        <p>
+          Bezug aus dem Netz nach oben, Einspeisung nach unten, beides im selben Maßstab. Was im Rahmen von § 42c an
+          Abnehmer geliefert wurde, ist getrennt nach PV und Speicher dargestellt.
+        </p>
+      }
+    >
+      {!rows ? (
+        LAEDT
+      ) : rows.length === 0 ? (
+        <div className="ui-leer">Für diesen Tag liegen noch keine Viertelstundenwerte vor.</div>
+      ) : (
+        <BalkenDiagramm
+          faktor={0.85}
+          beschreibung={`Netzbezug und Einspeisung am ${date}`}
+          anzahl={96}
+          xTicks={xTicks}
+          titel={(i) => `${slotTimeRange(i)} Uhr`}
+          einheit={einheit}
+          nachkommastellen={nachkommastellen}
+          balken={sichtbare([{ id: "bezug", label: "Netzbezug", farbe: farben.netz, werte: reihe((r) => r.bezogen) }])}
+          unten={sichtbare(einsp)}
+        />
+      )}
+      {!!rows?.length && (
+        <Legende
+          aus={aus}
+          onToggle={toggle}
+          eintraege={legende([{ id: "bezug", label: "Netzbezug", farbe: farben.netz }, ...einsp])}
+        />
+      )}
+    </Karte>
+  );
+}
+
+// Karte „Tage im Monat“: Verbrauch und Einspeisung je Tag.
+function TageImMonat({
+  month,
+  onMonth,
+  history,
+  mRows,
+  nTage,
+  date,
+  byDay,
+  onDate,
+  eigen,
+  sichtbare,
+  mOben,
+  mUnten,
+  aus,
+  toggle,
+  legende,
+}: {
+  month: string;
+  onMonth: (m: string) => void;
+  history: HistoryRow[] | null;
+  mRows: HistoryRow[];
+  nTage: number;
+  date: string;
+  byDay: Map<number, HistoryRow>;
+  onDate: (d: string) => void;
+  eigen: boolean;
+  sichtbare: <T extends { id: string }>(l: T[], pre?: string) => T[];
+  mOben: BalkenReihe[];
+  mUnten: BalkenReihe[];
+  aus: Set<string>;
+  toggle: (id: string) => void;
+  legende: (
+    l: Array<{ id: string; label: string; farbe: string }>,
+    pre?: string,
+  ) => { id: string; label: string; farbe: string }[];
+}) {
+  return (
+    <Karte
+      titel="Tage im Monat"
+      zusatz="in kWh"
+      rechts={
+        <>
+          <MonthNav value={month} onChange={onMonth} />
+          <ChartDownloadButton dateiname="statistik-monatsbilanz" />
+        </>
+      }
+      info={
+        <p>
+          Je Tag der Hausverbrauch nach Herkunft (nach oben) und die Einspeisung (nach unten). Ein Klick auf einen Tag
+          zeigt ihn oben.
+        </p>
+      }
+    >
+      {!history ? (
+        LAEDT
+      ) : mRows.length === 0 ? (
+        <div className="ui-leer">Für {monatText(month)} liegen keine Daten vor.</div>
+      ) : (
+        <BalkenDiagramm
+          beschreibung={`Verbrauch und Einspeisung je Tag im ${monatText(month)}`}
+          anzahl={nTage}
+          xMitte
+          xTicks={TAGE_ACHSE(nTage)}
+          titel={(i) => `${i + 1}. ${monatText(month)}`}
+          einheit="kWh"
+          nachkommastellen={1}
+          gewaehlt={date.slice(0, 7) === month ? Number(date.slice(8, 10)) - 1 : null}
+          onWahl={(i) => {
+            const r = byDay.get(i);
+            if (r) onDate(r.date);
+          }}
+          extra={(i) => {
+            const r = byDay.get(i);
+            return r
+              ? [
+                  ...(eigen ? [{ label: "Selbst versorgt", wert: `${zahlText(r.autarkie, 0)} %` }] : []),
+                  { label: "Kosten", wert: eur(r.kosten) },
+                ]
+              : [];
+          }}
+          balken={sichtbare(mOben, "m")}
+          unten={sichtbare(mUnten, "m")}
+        />
+      )}
+      {mRows.length > 0 && <Legende aus={aus} onToggle={toggle} eintraege={legende([...mOben, ...mUnten], "m")} />}
+    </Karte>
+  );
+}
+
+// Summen und Kosten des Monats.
+function Monatsueberblick({
+  month,
+  mVerbrauch,
+  mitPv,
+  farben,
+  monatssumme,
+  mitSp,
+  eigen,
+  mAutarkie,
+  mEin,
+  mTeile,
+}: {
+  month: string;
+  mVerbrauch: number;
+  mitPv: boolean;
+  farben: { pv: string; sp: string; netz: string; ein: string; epv: string; esp: string };
+  monatssumme: (f: (r: HistoryRow) => number | undefined) => number;
+  mitSp: boolean;
+  eigen: boolean;
+  mAutarkie: number;
+  mEin: number;
+  mTeile: [string, number][];
+}) {
+  return (
+    <div className="ui-spalten">
+      <Karte titel={`${monatText(month)} im Überblick`}>
+        <Werteliste
+          zeilen={[
+            ["Verbrauch", kwh(mVerbrauch)],
+            mitPv && [
+              <>
+                <Punkt farbe={farben.pv} /> aus PV
+              </>,
+              kwh(monatssumme((r) => r.pvDirekt)),
+            ],
+            mitSp && [
+              <>
+                <Punkt farbe={farben.sp} /> aus Speicher
+              </>,
+              kwh(monatssumme((r) => r.speicher)),
+            ],
+            eigen && [
+              <>
+                <Punkt farbe={farben.netz} /> aus dem Netz
+              </>,
+              kwh(monatssumme((r) => r.netzbezug)),
+            ],
+            eigen && ["Selbst versorgt", `${zahlText(mAutarkie, 0)} %`],
+            (eigen || mEin > 0.05) && ["Einspeisung", kwh(monatssumme((r) => r.eingespeist))],
+            monatssumme((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0)) > 0 && [
+              "davon § 42c",
+              kwh(monatssumme((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0))),
+            ],
+            ["CO₂", co2(monatssumme((r) => r.co2G))],
+          ]}
+        />
+      </Karte>
+      <Karte
+        titel="Kosten im Monat"
+        info={
+          <p>
+            Die Kosten werden für jede Viertelstunde aus dem gültigen Tarif berechnet. Gebühren und Boni sind auf die
+            Tage verteilt. Die Einsparung zeigt, was der selbst verbrauchte Strom im Bezug gekostet hätte, abzüglich der
+            entgangenen Einspeisevergütung. Sie ist eine Vergleichsgröße und wird nie negativ.
+          </p>
+        }
+      >
+        <Werteliste
+          zeilen={[
+            ...mTeile.map(
+              ([l, v]) => [l, <span className={v < 0 ? "ui-gut" : undefined}>{eur(v)}</span>] as [string, JSX.Element],
+            ),
+            [<b>Kosten</b>, <b>{eur(monatssumme((r) => r.kosten))}</b>],
+            eigen && [
+              "Durch Eigenverbrauch gespart",
+              <span className="ui-gut">{eur(monatssumme((r) => r.einsparung))}</span>,
+            ],
+          ]}
+        />
+      </Karte>
+    </div>
+  );
+}
+
+// Tabelle mit allen Werten des Monats.
+function AlleTageswerte({
+  month,
+  spalten,
+  mRows,
+  date,
+  onDate,
+  kostenTipp,
+}: {
+  month: string;
+  spalten: { l: string; w: (r: HistoryRow) => string; s: string; gut?: boolean }[];
+  mRows: HistoryRow[];
+  date: string;
+  onDate: (d: string) => void;
+  kostenTipp: (r: HistoryRow) => string | undefined;
+}) {
+  return (
+    <details className="ui-karte ui-klapp">
+      <summary>Alle Tageswerte im {monatText(month)}</summary>
+      <div className="ui-tabrahmen">
+        <table className="ui-tab">
+          <thead>
+            <tr>
+              <th scope="col">Tag</th>
+              {spalten.map((x) => (
+                <th scope="col" key={x.l}>
+                  {x.l}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {mRows.map((zeile) => (
+              <tr
+                key={zeile.date}
+                className={`wahl${zeile.date === date ? " aktiv" : ""}`}
+                onClick={() => onDate(zeile.date)}
+              >
+                <th scope="row">{Number(zeile.date.slice(8, 10))}.</th>
+                {spalten.map((x) => (
+                  <td
+                    key={x.l}
+                    className={x.gut ? "ui-gut" : undefined}
+                    title={x.l === "Kosten" ? kostenTipp(zeile) : undefined}
+                  >
+                    {x.w(zeile)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Summe</th>
+              {spalten.map((x) => (
+                <td key={x.l} className={x.gut ? "ui-gut" : undefined}>
+                  {x.s}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="ui-neben" style={{ marginTop: 8 }}>
+        Energie in kWh.
+      </p>
+    </details>
+  );
+}
+
+// Die wichtigsten Zahlen des gewählten Tages.
+function Tageskennzahlen({
+  date,
+  rows,
+  verbrauch,
+  co2Tag,
+  eigen,
+  ausPv,
+  ausSp,
+  mitPv,
+  mitSp,
+  bezug,
+  eAlle,
+  e42,
+}: {
+  date: string;
+  rows: ViertelstundeEntry[] | null;
+  verbrauch: number;
+  co2Tag: number;
+  eigen: boolean;
+  ausPv: number;
+  ausSp: number;
+  mitPv: boolean;
+  mitSp: boolean;
+  bezug: number;
+  eAlle: number;
+  e42: number;
+}) {
+  return (
+    <Kennzahlen>
+      <Kennzahl
+        label={date === isoLokal() ? "Verbrauch bisher" : "Verbrauch"}
+        wert={rows ? zahlText(verbrauch, 2) : "…"}
+        einheit="kWh"
+        neben={co2Tag > 0 ? `CO₂ ${co2(co2Tag)}` : undefined}
+      />
+      {eigen && (
+        <Kennzahl
+          label="Selbst versorgt"
+          wert={rows ? (verbrauch > 0 ? zahlText((100 * (ausPv + ausSp)) / verbrauch, 0) : "–") : "…"}
+          einheit="%"
+          neben={
+            !rows
+              ? undefined
+              : mitPv && mitSp
+                ? `PV ${zahlText(ausPv, 1)} und Speicher ${zahlText(ausSp, 1)} kWh`
+                : undefined
+          }
+        />
+      )}
+      <Kennzahl label="Netzbezug" wert={rows ? zahlText(bezug, 2) : "…"} einheit="kWh" />
+      {(eigen || eAlle > 0.005) && (
+        <Kennzahl
+          label="Einspeisung"
+          wert={rows ? zahlText(eAlle, 2) : "…"}
+          einheit="kWh"
+          neben={e42 > 0 ? `davon § 42c ${zahlText(e42, 2)} kWh` : undefined}
+        />
+      )}
+    </Kennzahlen>
+  );
+}
+
 function TagUndMonat({
   state,
   date,
@@ -320,284 +787,95 @@ function TagUndMonat({
 
   return (
     <>
-      <Kennzahlen>
-        <Kennzahl
-          label={date === isoLokal() ? "Verbrauch bisher" : "Verbrauch"}
-          wert={rows ? zahlText(verbrauch, 2) : "…"}
-          einheit="kWh"
-          neben={co2Tag > 0 ? `CO₂ ${co2(co2Tag)}` : undefined}
-        />
-        {eigen && (
-          <Kennzahl
-            label="Selbst versorgt"
-            wert={rows ? (verbrauch > 0 ? zahlText((100 * (ausPv + ausSp)) / verbrauch, 0) : "–") : "…"}
-            einheit="%"
-            neben={
-              !rows
-                ? undefined
-                : mitPv && mitSp
-                  ? `PV ${zahlText(ausPv, 1)} und Speicher ${zahlText(ausSp, 1)} kWh`
-                  : undefined
-            }
-          />
-        )}
-        <Kennzahl label="Netzbezug" wert={rows ? zahlText(bezug, 2) : "…"} einheit="kWh" />
-        {(eigen || eAlle > 0.005) && (
-          <Kennzahl
-            label="Einspeisung"
-            wert={rows ? zahlText(eAlle, 2) : "…"}
-            einheit="kWh"
-            neben={e42 > 0 ? `davon § 42c ${zahlText(e42, 2)} kWh` : undefined}
-          />
-        )}
-      </Kennzahlen>
+      <Tageskennzahlen
+        date={date}
+        rows={rows}
+        verbrauch={verbrauch}
+        co2Tag={co2Tag}
+        eigen={eigen}
+        ausPv={ausPv}
+        ausSp={ausSp}
+        mitPv={mitPv}
+        mitSp={mitSp}
+        bezug={bezug}
+        eAlle={eAlle}
+        e42={e42}
+      />
 
-      <Karte
-        titel="Hausverbrauch"
-        rechts={
-          <>
-            {einheitWahl}
-            <ChartDownloadButton dateiname="tagesverlaeufe-hausverbrauch" />
-          </>
-        }
-        info={
-          <p>
-            Verbrauch je Viertelstunde nach Herkunft: direkt aus der PV, aus dem Speicher und aus dem Netz. Die rechte
-            Achse zeigt, wie viel CO₂ im deutschen Netzstrom steckt. „Eigene CO₂-Menge“ ist das, was dein Netzbezug
-            davon verursacht.
-          </p>
-        }
-      >
-        {!rows ? (
-          LAEDT
-        ) : rows.length === 0 ? (
-          <div className="ui-leer">Für diesen Tag liegen noch keine Viertelstundenwerte vor.</div>
-        ) : (
-          <BalkenDiagramm
-            beschreibung={`Hausverbrauch am ${date}, zusammen ${kwh(verbrauch, 2)}`}
-            anzahl={96}
-            xTicks={xTicks}
-            titel={(i) => `${slotTimeRange(i)} Uhr`}
-            einheit={einheit}
-            nachkommastellen={nachkommastellen}
-            summe
-            balken={sichtbare(herkunft)}
-            linien={sichtbare(co2Linien)}
-          />
-        )}
-        {!!rows?.length && (
-          <Legende
-            aus={aus}
-            onToggle={toggle}
-            eintraege={[
-              ...legende(herkunft),
-              ...co2Linien.map((l) => ({ id: l.id, label: l.label, farbe: l.farbe, linie: "" })),
-            ]}
-          />
-        )}
-      </Karte>
+      <Hausverbrauch
+        einheitWahl={einheitWahl}
+        rows={rows}
+        date={date}
+        verbrauch={verbrauch}
+        xTicks={xTicks}
+        einheit={einheit}
+        nachkommastellen={nachkommastellen}
+        sichtbare={sichtbare}
+        herkunft={herkunft}
+        co2Linien={co2Linien}
+        aus={aus}
+        toggle={toggle}
+        legende={legende}
+      />
 
       {(eigen || eAlle > 0.005) && (
-        <Karte
-          titel="Netzbezug und Einspeisung"
-          rechts={<ChartDownloadButton dateiname="tagesverlaeufe-netzbezug" />}
-          info={
-            <p>
-              Bezug aus dem Netz nach oben, Einspeisung nach unten, beides im selben Maßstab. Was im Rahmen von § 42c an
-              Abnehmer geliefert wurde, ist getrennt nach PV und Speicher dargestellt.
-            </p>
-          }
-        >
-          {!rows ? (
-            LAEDT
-          ) : rows.length === 0 ? (
-            <div className="ui-leer">Für diesen Tag liegen noch keine Viertelstundenwerte vor.</div>
-          ) : (
-            <BalkenDiagramm
-              faktor={0.85}
-              beschreibung={`Netzbezug und Einspeisung am ${date}`}
-              anzahl={96}
-              xTicks={xTicks}
-              titel={(i) => `${slotTimeRange(i)} Uhr`}
-              einheit={einheit}
-              nachkommastellen={nachkommastellen}
-              balken={sichtbare([
-                { id: "bezug", label: "Netzbezug", farbe: farben.netz, werte: reihe((r) => r.bezogen) },
-              ])}
-              unten={sichtbare(einsp)}
-            />
-          )}
-          {!!rows?.length && (
-            <Legende
-              aus={aus}
-              onToggle={toggle}
-              eintraege={legende([{ id: "bezug", label: "Netzbezug", farbe: farben.netz }, ...einsp])}
-            />
-          )}
-        </Karte>
+        <NetzUndEinspeisung
+          rows={rows}
+          date={date}
+          xTicks={xTicks}
+          einheit={einheit}
+          nachkommastellen={nachkommastellen}
+          sichtbare={sichtbare}
+          farben={farben}
+          reihe={reihe}
+          einsp={einsp}
+          aus={aus}
+          toggle={toggle}
+          legende={legende}
+        />
       )}
 
-      <Karte
-        titel="Tage im Monat"
-        zusatz="in kWh"
-        rechts={
-          <>
-            <MonthNav value={month} onChange={onMonth} />
-            <ChartDownloadButton dateiname="statistik-monatsbilanz" />
-          </>
-        }
-        info={
-          <p>
-            Je Tag der Hausverbrauch nach Herkunft (nach oben) und die Einspeisung (nach unten). Ein Klick auf einen Tag
-            zeigt ihn oben.
-          </p>
-        }
-      >
-        {!history ? (
-          LAEDT
-        ) : mRows.length === 0 ? (
-          <div className="ui-leer">Für {monatText(month)} liegen keine Daten vor.</div>
-        ) : (
-          <BalkenDiagramm
-            beschreibung={`Verbrauch und Einspeisung je Tag im ${monatText(month)}`}
-            anzahl={nTage}
-            xMitte
-            xTicks={TAGE_ACHSE(nTage)}
-            titel={(i) => `${i + 1}. ${monatText(month)}`}
-            einheit="kWh"
-            nachkommastellen={1}
-            gewaehlt={date.slice(0, 7) === month ? Number(date.slice(8, 10)) - 1 : null}
-            onWahl={(i) => {
-              const r = byDay.get(i);
-              if (r) onDate(r.date);
-            }}
-            extra={(i) => {
-              const r = byDay.get(i);
-              return r
-                ? [
-                    ...(eigen ? [{ label: "Selbst versorgt", wert: `${zahlText(r.autarkie, 0)} %` }] : []),
-                    { label: "Kosten", wert: eur(r.kosten) },
-                  ]
-                : [];
-            }}
-            balken={sichtbare(mOben, "m")}
-            unten={sichtbare(mUnten, "m")}
-          />
-        )}
-        {mRows.length > 0 && <Legende aus={aus} onToggle={toggle} eintraege={legende([...mOben, ...mUnten], "m")} />}
-      </Karte>
+      <TageImMonat
+        month={month}
+        onMonth={onMonth}
+        history={history}
+        mRows={mRows}
+        nTage={nTage}
+        date={date}
+        byDay={byDay}
+        onDate={onDate}
+        eigen={eigen}
+        sichtbare={sichtbare}
+        mOben={mOben}
+        mUnten={mUnten}
+        aus={aus}
+        toggle={toggle}
+        legende={legende}
+      />
 
       {mRows.length > 0 && (
-        <div className="ui-spalten">
-          <Karte titel={`${monatText(month)} im Überblick`}>
-            <Werteliste
-              zeilen={[
-                ["Verbrauch", kwh(mVerbrauch)],
-                mitPv && [
-                  <>
-                    <Punkt farbe={farben.pv} /> aus PV
-                  </>,
-                  kwh(monatssumme((r) => r.pvDirekt)),
-                ],
-                mitSp && [
-                  <>
-                    <Punkt farbe={farben.sp} /> aus Speicher
-                  </>,
-                  kwh(monatssumme((r) => r.speicher)),
-                ],
-                eigen && [
-                  <>
-                    <Punkt farbe={farben.netz} /> aus dem Netz
-                  </>,
-                  kwh(monatssumme((r) => r.netzbezug)),
-                ],
-                eigen && ["Selbst versorgt", `${zahlText(mAutarkie, 0)} %`],
-                (eigen || mEin > 0.05) && ["Einspeisung", kwh(monatssumme((r) => r.eingespeist))],
-                monatssumme((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0)) > 0 && [
-                  "davon § 42c",
-                  kwh(monatssumme((r) => (r.eingespeist42cPv ?? 0) + (r.eingespeist42cSpeicher ?? 0))),
-                ],
-                ["CO₂", co2(monatssumme((r) => r.co2G))],
-              ]}
-            />
-          </Karte>
-          <Karte
-            titel="Kosten im Monat"
-            info={
-              <p>
-                Die Kosten werden für jede Viertelstunde aus dem gültigen Tarif berechnet. Gebühren und Boni sind auf
-                die Tage verteilt. Die Einsparung zeigt, was der selbst verbrauchte Strom im Bezug gekostet hätte,
-                abzüglich der entgangenen Einspeisevergütung. Sie ist eine Vergleichsgröße und wird nie negativ.
-              </p>
-            }
-          >
-            <Werteliste
-              zeilen={[
-                ...mTeile.map(
-                  ([l, v]) =>
-                    [l, <span className={v < 0 ? "ui-gut" : undefined}>{eur(v)}</span>] as [string, JSX.Element],
-                ),
-                [<b>Kosten</b>, <b>{eur(monatssumme((r) => r.kosten))}</b>],
-                eigen && [
-                  "Durch Eigenverbrauch gespart",
-                  <span className="ui-gut">{eur(monatssumme((r) => r.einsparung))}</span>,
-                ],
-              ]}
-            />
-          </Karte>
-        </div>
+        <Monatsueberblick
+          month={month}
+          mVerbrauch={mVerbrauch}
+          mitPv={mitPv}
+          farben={farben}
+          monatssumme={monatssumme}
+          mitSp={mitSp}
+          eigen={eigen}
+          mAutarkie={mAutarkie}
+          mEin={mEin}
+          mTeile={mTeile}
+        />
       )}
       {mRows.length > 0 && (
-        <details className="ui-karte ui-klapp">
-          <summary>Alle Tageswerte im {monatText(month)}</summary>
-          <div className="ui-tabrahmen">
-            <table className="ui-tab">
-              <thead>
-                <tr>
-                  <th scope="col">Tag</th>
-                  {spalten.map((x) => (
-                    <th scope="col" key={x.l}>
-                      {x.l}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {mRows.map((zeile) => (
-                  <tr
-                    key={zeile.date}
-                    className={`wahl${zeile.date === date ? " aktiv" : ""}`}
-                    onClick={() => onDate(zeile.date)}
-                  >
-                    <th scope="row">{Number(zeile.date.slice(8, 10))}.</th>
-                    {spalten.map((x) => (
-                      <td
-                        key={x.l}
-                        className={x.gut ? "ui-gut" : undefined}
-                        title={x.l === "Kosten" ? kostenTipp(zeile) : undefined}
-                      >
-                        {x.w(zeile)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <th scope="row">Summe</th>
-                  {spalten.map((x) => (
-                    <td key={x.l} className={x.gut ? "ui-gut" : undefined}>
-                      {x.s}
-                    </td>
-                  ))}
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          <p className="ui-neben" style={{ marginTop: 8 }}>
-            Energie in kWh.
-          </p>
-        </details>
+        <AlleTageswerte
+          month={month}
+          spalten={spalten}
+          mRows={mRows}
+          date={date}
+          onDate={onDate}
+          kostenTipp={kostenTipp}
+        />
       )}
     </>
   );

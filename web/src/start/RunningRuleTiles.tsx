@@ -7,15 +7,11 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { darf } from "../rahmen/rechte";
-import { befehl } from "../rahmen/server";
 import { UrlaubDialog } from "../regeln/UrlaubPage";
 import { Symbol } from "../ui/Bausteine";
 import { Formular, WahlFeld } from "../ui/Formular";
 import {
   SortableGrid,
-  applyOrder,
-  fuerAdresse,
-  fuerInhalt,
   kachelFuer,
   setzeKachelFuer,
   useTileOrder,
@@ -23,15 +19,16 @@ import {
   type SortableItem,
 } from "../ui/SortableGrid";
 import { KachelHinzufuegen, SzenenEditor } from "./KachelDialoge";
-import { KachelPersonen, type KachelStand } from "./KachelPersonen";
-import { Dialog, Kachel, KachelKnopf } from "./KachelTeile";
+import { KachelPersonen } from "./KachelPersonen";
+import { Dialog } from "./KachelTeile";
 import { Startseite } from "./Startseite";
 import { useGeraeteStaende } from "./geraeteStaende";
-import type { SceneAction, OverviewTile, TileFolder } from "./kachelTypen";
-import { type KachelUmfeld, type Teile, zeichneKachel, kachelAn, artSymbol, KLIMA_MODUS } from "./kacheln";
-import { SEITEN, andere, seitenVon, type Seitenname } from "./startseiten";
-
-const BEREICH = "rules";
+import type { OverviewTile, TileFolder } from "./kachelTypen";
+import { useKacheln, BEREICH, ordnung } from "./kachelVerwaltung";
+import { kachelZeichner } from "./kachelZeichner";
+import { type KachelUmfeld, KLIMA_MODUS } from "./kacheln";
+import { schaltbefehle } from "./schaltbefehle";
+import { SEITEN, type Seitenname } from "./startseiten";
 
 // Leiste über den Kacheln: Pfad im Ordner und die Knöpfe zum Anpassen.
 function Kachelleiste({
@@ -161,55 +158,19 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     setUrlaub,
     loadData,
   } = useGeraeteStaende();
-  const [tiles, setTiles] = useState<OverviewTile[]>([]);
+  const { loadTiles, folders, tiles, saveTiles, saveFolders, stand, fertigGeladen } = useKacheln();
   const [urlaubDialog, setUrlaubDialog] = useState(false);
   const urlaubZu = useCallback(() => setUrlaubDialog(false), []);
   const [sortMode, setSortMode] = useState(() => kachelFuer() !== "");
-  // wessen Kacheln, siehe KachelPersonen.tsx
-  const [stand, setStand] = useState<KachelStand>({ eigene: false, persoenlich: false, personen: [] });
-  const [folders, setFolders] = useState<TileFolder[]>([]);
+
   const [openFolder, setOpenFolder] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState<{ ordner: string | null; seite: Seitenname } | null>(null);
   const { order } = useTileOrder(BEREICH);
-  const [fertigGeladen, setFertigGeladen] = useState(false);
+
   const [zielSeite, setZielSeite] = useState<Seitenname | null>(null);
   const [sceneEdit, setSceneEdit] = useState<string | null>(null);
   const [mehrOffen, setMehrOffen] = useState<string | null>(null); // Klima-Kachel mit offenen weiteren Einstellungen
   const dragTileRef = useRef<string | null>(null);
-
-  // Kacheln laden.
-  const loadTiles = useCallback(() => {
-    const wer = kachelFuer();
-    Promise.all([fetch(`api/overviewtiles${fuerAdresse()}`), fetch(`api/tilefolders${fuerAdresse()}`)])
-      .then((l) => Promise.all(l.map((r) => r.json())))
-      .then(([kacheldaten, ordnerdaten]) => {
-        if (wer !== kachelFuer()) return;
-        if (!kacheldaten?.ok && wer) {
-          setzeKachelFuer("");
-          return loadTiles();
-        }
-        if (kacheldaten?.ok && Array.isArray(kacheldaten.tiles)) {
-          setTiles(kacheldaten.tiles);
-          setStand({
-            eigene: kacheldaten.eigene === true,
-            persoenlich: kacheldaten.persoenlich === true,
-            personen: kacheldaten.personen ?? [],
-          });
-        }
-        if (ordnerdaten?.ok)
-          setFolders(Array.isArray(ordnerdaten.folders?.[BEREICH]) ? ordnerdaten.folders[BEREICH] : []);
-        setFertigGeladen(true);
-      })
-      .catch(() => {});
-  }, []);
-
-  // Nach der ersten eigenen Änderung gelten eigene Kacheln.
-  const nunEigene = () =>
-    setStand((s) =>
-      kachelFuer() === "vorlage" || (!kachelFuer() && !s.persoenlich)
-        ? s
-        : { ...s, eigene: true, personen: s.personen.map((p) => (p.id === kachelFuer() ? { ...p, eigene: true } : p)) },
-    );
 
   const wechsle = (f: string) => {
     setzeKachelFuer(f);
@@ -228,29 +189,25 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     [],
   ); // beim Verlassen der Seite wieder die eigenen
 
-  const saveTiles = useCallback((next: OverviewTile[]) => {
-    setTiles(next);
-    nunEigene();
-    void befehl("api/overviewtiles", { tiles: next, ...fuerInhalt() }, "Kacheln nicht gespeichert");
-  }, []);
-
-  useEffect(() => {
-    loadTiles();
-  }, [loadTiles]);
-
   useEffect(() => {
     const handler = () => setOpenFolder(null);
     window.addEventListener("flux-close-folder", handler);
     return () => window.removeEventListener("flux-close-folder", handler);
   }, []);
 
-  const saveFolders = useCallback((next: TileFolder[]) => {
-    setFolders(next);
-    void befehl("api/tilefolders", { bereich: BEREICH, folders: next, ...fuerInhalt() }, "Ordner nicht gespeichert");
-  }, []);
-
-  const schicke = (pfad: string, body: unknown, was: string, ms = 800) =>
-    void befehl(pfad, body, `${was} nicht ausgeführt`).then(() => setTimeout(loadData, ms));
+  const {
+    triggerRule,
+    schalteShelly,
+    schalteHue,
+    dimmeHue,
+    faerbeHue,
+    schalteHm,
+    setzeAlarm,
+    schicke,
+    fuehreSzeneAus,
+    setzeKlima,
+    setzeVallox,
+  } = schaltbefehle({ loadData, rules, switchables, setHueDevs });
 
   const umfeld: KachelUmfeld = {
     urlaub,
@@ -286,396 +243,36 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
     wpLive,
   };
 
-  function triggerRule(id: string, start: boolean) {
-    schicke(`api/rules/${id}/trigger`, { start }, `„${rules.get(id)?.name ?? "Regel"}“`, 0);
-  }
+  const {
+    seiten,
+    aufSeite,
+    kachelAusOrdner,
+    kachelEntfernen,
+    ordnerVerschieben,
+    kachelInOrdner,
+    ordnerSeite,
+    ordnerErstellen,
+    ordnerUmbenennen,
+    ordnerLoeschen,
+    kachelHinzufuegenInOrdner,
+    kachelHinzufuegen,
+  } = ordnung({ folders, tiles, order, saveTiles, saveFolders, openFolder, setOpenFolder, setAddOpen });
 
-  function schalteShelly(sourceId: string, on: boolean, channel?: number) {
-    schicke(
-      "api/switch/test",
-      { sourceId, channel, on },
-      `„${switchables.find((x) => x.id === sourceId)?.label ?? "Schalten"}“`,
-    );
-  }
-
-  function schalteHue(sourceId: string, serviceId: string, on: boolean) {
-    setHueDevs((prev) => prev.map((d) => (d.serviceId === serviceId ? { ...d, on } : d)));
-    schicke("api/hue/switch", { sourceId, serviceId, on }, "Licht", 1200);
-  }
-
-  function faerbeHue(sourceId: string, serviceId: string, colorX: number, colorY: number) {
-    schicke("api/hue/switch", { sourceId, serviceId, on: true, colorX, colorY }, "Lichtfarbe");
-  }
-
-  function dimmeHue(sourceId: string, serviceId: string, brightness: number) {
-    schicke("api/hue/switch", { sourceId, serviceId, on: true, brightness }, "Helligkeit");
-  }
-
-  function schalteHm(sourceId: string, iseId: string, wert: boolean | number | string) {
-    schicke("api/ccu/switch", { sourceId, iseId, wert }, "Schaltbefehl");
-  }
-
-  function setzeAlarm(sourceId: string, modus: string) {
-    schicke("api/ccu/alarm", { sourceId, modus }, "Alarmanlage", 1500);
-  }
-
-  function setzeKlima(sourceId: string, feld: string, wert: unknown) {
-    schicke("api/klima/set", { sourceId, feld, wert }, "Klimaanlage", 1500);
-  }
-
-  function setzeVallox(sourceId: string, feld: string, wert: unknown) {
-    schicke("api/vallox/set", { sourceId, feld, wert }, "Lüftung", 1500);
-  }
-
-  function fuehreSzeneAus(actions: SceneAction[]) {
-    for (const aktion of actions) {
-      if (aktion.art === "shelly" && aktion.sourceId) {
-        schalteShelly(aktion.sourceId, aktion.on === true, aktion.channel);
-      } else if (aktion.art === "hue" && aktion.sourceId && aktion.serviceId) {
-        schalteHue(aktion.sourceId, aktion.serviceId, aktion.on === true);
-      } else if (aktion.art === "hmGroup" && aktion.sourceId && aktion.iseId) {
-        schalteHm(
-          aktion.sourceId,
-          aktion.iseId,
-          aktion.shutter === "up"
-            ? 0
-            : aktion.shutter === "down"
-              ? 100
-              : aktion.shutter === "stop"
-                ? "stop"
-                : aktion.on === true,
-        );
-      } else if (aktion.art === "alarm" && aktion.sourceId && aktion.alarmModus) {
-        setzeAlarm(aktion.sourceId, aktion.alarmModus);
-      }
-    }
-  }
-
-  // Kachel-Verwaltung
-  // Oberste Ebene in der Reihenfolge der Anzeige und die Seite jedes Eintrags.
-  const obenListe = applyOrder(
-    [
-      ...folders.filter((f) => f.parent == null).map((f) => ({ id: `F:${f.id}`, seite: f.seite })),
-      ...tiles.filter((t) => !folders.some((f) => f.tiles.includes(t.id))).map((t) => ({ id: t.id, seite: t.seite })),
-    ],
-    order,
-  );
-
-  const seiten = seitenVon(obenListe);
-  // Sobald jemand etwas ändert, wird die Aufteilung für alles festgehalten. Sonst wanderten andere Kacheln mit.
-  const fest = (x: Map<string, Seitenname> = new Map()) => ({
-    tiles: tiles.map((t) => {
-      const s = x.get(t.id) ?? seiten.get(t.id);
-      return s ? { ...t, seite: s } : t;
-    }),
-    folders: folders.map((f) => {
-      const s = x.get(`F:${f.id}`) ?? seiten.get(`F:${f.id}`);
-      return s ? { ...f, seite: s } : f;
-    }),
+  const { tileById, tileNode, ordnerTileNode } = kachelZeichner({
+    seiten,
+    aufSeite,
+    setSceneEdit,
+    kachelAusOrdner,
+    kachelEntfernen,
+    sortMode,
+    umfeld,
+    tiles,
+    folders,
+    dragTileRef,
+    ordnerVerschieben,
+    kachelInOrdner,
+    setOpenFolder,
   });
-
-  const aufSeite = (id: string, s: Seitenname) => {
-    if (!seiten.has(id) || seiten.get(id) === s) return;
-    const n = fest(new Map([[id, s]]));
-    saveTiles(n.tiles);
-    saveFolders(n.folders);
-    if (id === `F:${wurzel(openFolder)}`) setOpenFolder(null);
-  };
-
-  // Oberster Ordner über einem Ordner und damit die Seite, auf der er erscheint.
-  function wurzel(fid: string | null): string | null {
-    let f = folders.find((x) => x.id === fid);
-    for (let i = 0; f?.parent && i < 30; i++) f = folders.find((x) => x.id === f!.parent) ?? undefined;
-    return f?.id ?? null;
-  }
-
-  const ordnerSeite = (fid: string | null): Seitenname => seiten.get(`F:${wurzel(fid)}`) ?? "rechts";
-
-  function kachelHinzufuegen(t: OverviewTile, s: Seitenname) {
-    const n = fest();
-    saveTiles([...n.tiles, { ...t, seite: s }]);
-    saveFolders(n.folders);
-    setAddOpen(null);
-  }
-
-  // Kachel anlegen UND direkt in einen Ordner legen (aus der Ordner-Ansicht).
-  function kachelHinzufuegenInOrdner(t: OverviewTile, fid: string) {
-    saveTiles([...tiles, t]);
-    saveFolders(folders.map((f) => (f.id === fid ? { ...f, tiles: [...f.tiles, t.id] } : f)));
-    setAddOpen(null);
-  }
-
-  function kachelEntfernen(id: string) {
-    saveTiles(tiles.filter((t) => t.id !== id));
-    saveFolders(folders.map((f) => ({ ...f, tiles: f.tiles.filter((x) => x !== id) })));
-  }
-
-  // Ordner. Verschachtelung über das Feld `parent` (Ordner-id des übergeordneten
-  // Ordners; fehlt/null = oberste Ebene). Kacheln bleiben in `tiles[]` ihres Ordners.
-  // Ist `moeglicherAhne` ein Vorfahre von `fid` (bzw. fid === Ahne)? Verhindert Zyklen.
-  function istNachfahreVon(fid: string, moeglicherAhne: string): boolean {
-    if (fid === moeglicherAhne) return true;
-    let cur: TileFolder | undefined = folders.find((x) => x.id === fid);
-    const gesehen = new Set<string>();
-    while (cur && cur.parent != null && !gesehen.has(cur.parent)) {
-      if (cur.parent === moeglicherAhne) return true;
-      gesehen.add(cur.parent);
-      cur = folders.find((x) => x.id === cur!.parent);
-    }
-
-    return false;
-  }
-
-  // Neuen Ordner anlegen – als Unterordner der aktuell geöffneten Ebene.
-  function ordnerErstellen(eltern: string | null, seite: Seitenname) {
-    const name = window.prompt("Name des neuen Ordners:", "Neuer Ordner");
-    if (!name) return;
-    const neu = fest();
-    saveTiles(neu.tiles);
-    saveFolders([
-      ...neu.folders,
-      {
-        id: `folder_${Date.now()}`,
-        name: name.slice(0, 60),
-        tiles: [],
-        parent: eltern,
-        ...(eltern ? {} : { seite: seite }),
-      },
-    ]);
-  }
-
-  function ordnerUmbenennen(fid: string) {
-    const f = folders.find((x) => x.id === fid);
-    if (!f) return;
-    const name = window.prompt("Ordner umbenennen:", f.name);
-    if (!name) return;
-    saveFolders(folders.map((x) => (x.id === fid ? { ...x, name: name.slice(0, 60) } : x)));
-  }
-
-  // Ordner löschen: Unterordner und Kacheln rücken eine Ebene höher (zum Elternordner
-  // bzw. auf die oberste Ebene).
-  function ordnerLoeschen(fid: string) {
-    const ordner = folders.find((x) => x.id === fid);
-    if (!ordner) return;
-    const unter = folders.filter((x) => x.parent === fid).length;
-    const frage =
-      ordner.tiles.length > 0 || unter > 0
-        ? "Ordner löschen? Enthaltene Kacheln und Unterordner rücken eine Ebene höher."
-        : "Ordner löschen?";
-    if (!window.confirm(frage)) return;
-    const ziel = ordner.parent ?? null;
-    const seite = ordnerSeite(fid);
-    const alles = fest();
-    if (ziel == null) saveTiles(alles.tiles.map((t) => (ordner.tiles.includes(t.id) ? { ...t, seite: seite } : t)));
-    let next = alles.folders
-      .filter((x) => x.id !== fid)
-      .map((x) => (x.parent === fid ? { ...x, parent: ziel, ...(ziel == null ? { seite: seite } : {}) } : x));
-    if (ziel != null && ordner.tiles.length) {
-      next = next.map((x) => (x.id === ziel ? { ...x, tiles: [...x.tiles, ...ordner.tiles] } : x));
-    }
-    saveFolders(next);
-    if (openFolder === fid) setOpenFolder(ziel);
-  }
-
-  // Ordner in einen anderen Ordner (zielId) oder auf die oberste Ebene (null) verschieben.
-  function ordnerVerschieben(fid: string, zielId: string | null) {
-    if (zielId != null && istNachfahreVon(zielId, fid)) return; // würde Zyklus erzeugen
-    const ordner = folders.find((x) => x.id === fid);
-    if (!ordner || (ordner.parent ?? null) === zielId) return;
-    const neu = fest();
-    saveTiles(neu.tiles);
-    saveFolders(
-      neu.folders.map((x) =>
-        x.id === fid ? { ...x, parent: zielId, ...(zielId == null ? { seite: ordnerSeite(fid) } : {}) } : x,
-      ),
-    );
-  }
-
-  function kachelInOrdner(tileId: string, fid: string) {
-    const neu = fest();
-    saveTiles(neu.tiles);
-    saveFolders(
-      neu.folders.map((f) => {
-        const ohne = { ...f, tiles: f.tiles.filter((t) => t !== tileId) };
-        if (f.id === fid) ohne.tiles = [...ohne.tiles, tileId];
-        return ohne;
-      }),
-    );
-  }
-
-  // Kachel aus dem aktuell geöffneten Ordner eine Ebene höher holen (in den
-  // Elternordner, sonst auf die oberste Ebene).
-  function kachelAusOrdner(tileId: string) {
-    const aktuell = openFolder != null ? folders.find((x) => x.id === openFolder) : null;
-    const ziel = aktuell ? (aktuell.parent ?? null) : null;
-    const alles = fest();
-    saveTiles(
-      ziel == null
-        ? alles.tiles.map((t) => (t.id === tileId ? { ...t, seite: ordnerSeite(openFolder) } : t))
-        : alles.tiles,
-    );
-
-    let next = alles.folders.map((f) => ({ ...f, tiles: f.tiles.filter((t) => t !== tileId) }));
-    if (ziel != null) next = next.map((f) => (f.id === ziel ? { ...f, tiles: [...f.tiles, tileId] } : f));
-    saveFolders(next);
-  }
-
-  // Beim Anpassen ersetzen diese Knöpfe die Bedienelemente der Kachel. So lässt
-  // sich beim Verschieben nichts versehentlich schalten.
-  const seitenKnopf = (id: string) => {
-    const seite = seiten.get(id);
-    return (
-      seite && (
-        <KachelKnopf
-          symbol={seite === "links" ? "nachrechts" : "nachlinks"}
-          label={`Auf die ${seite === "links" ? "rechte" : "linke"} Seite`}
-          onClick={() => aufSeite(id, andere(seite))}
-        />
-      )
-    );
-  };
-
-  const werkzeug = (kachel: OverviewTile) => (
-    <>
-      {seitenKnopf(kachel.id)}
-      {kachel.typ === "scene" && (
-        <KachelKnopf symbol="stift" label="Szene bearbeiten" onClick={() => setSceneEdit(kachel.id)} />
-      )}
-      {!seiten.has(kachel.id) && (
-        <KachelKnopf
-          symbol="hoch"
-          label="Aus dem Ordner nehmen, eine Ebene höher"
-          onClick={() => kachelAusOrdner(kachel.id)}
-        />
-      )}
-      <KachelKnopf symbol="schliessen" label="Kachel entfernen" onClick={() => kachelEntfernen(kachel.id)} />
-    </>
-  );
-
-  const tileNode = (kachel: OverviewTile) => {
-    const bau = ({ inhalt, ...k }: Teile) =>
-      sortMode ? <Kachel {...k} ziel={undefined} rechts={werkzeug(kachel)} /> : <Kachel {...k}>{inhalt}</Kachel>;
-    const fehler = (text: string) =>
-      bau({ symbol: "fragezeichen", farbe: "#5c6f78", name: text, neben: "Über „Anpassen“ entfernen", fehlt: true });
-
-    return zeichneKachel(kachel, fehler, bau, umfeld);
-  };
-
-  const tileById = new Map(tiles.map((t) => [t.id, t]));
-
-  // Alle Kacheln eines Ordners samt Unterordnern (für „2 an“).
-  const alleIn = (fid: string, gesehen = new Set<string>()): OverviewTile[] => {
-    if (gesehen.has(fid)) return [];
-    gesehen.add(fid);
-    const eigene = (folders.find((x) => x.id === fid)?.tiles ?? [])
-      .map((id) => tileById.get(id))
-      .filter((t): t is OverviewTile => !!t);
-    return [...eigene, ...folders.filter((x) => x.parent === fid).flatMap((x) => alleIn(x.id, gesehen))];
-  };
-
-  // Eine Ordner-Kachel als Node (oberste Ebene wie Unterebene gleich aufgebaut).
-  // `elternEbene` = Ziel für „eine Ebene höher" (null auf oberster Ebene).
-  // Hineinlegen geschieht NUR über das Ordner-Symbol (Drop-Zone). Ein Drop auf den
-  // Rest der Kachel läuft an die SortableGrid-Zelle durch und ordnet nur neu an –
-  // so bleiben Sortieren (zwischen Ordner ziehen) und Verschachteln getrennt.
-  const ordnerDrop = (ordner: TileFolder) => (ereignis: React.DragEvent) => {
-    ereignis.preventDefault();
-    ereignis.stopPropagation();
-    const tid =
-      (() => {
-        try {
-          return ereignis.dataTransfer.getData("text/plain");
-        } catch {
-          return "";
-        }
-      })() || dragTileRef.current;
-
-    dragTileRef.current = null;
-    if (!tid) return;
-    if (tid.startsWith("F:")) {
-      const cid = tid.slice(2);
-      if (cid !== ordner.id) ordnerVerschieben(cid, ordner.id);
-    } else {
-      kachelInOrdner(tid, ordner.id);
-    }
-  };
-
-  const ordnerTileNode = (ordner: TileFolder, imOrdner: boolean, elternEbene: string | null): SortableItem => {
-    const unter = folders.filter((x) => x.parent === ordner.id).length;
-    const kachelzahl = ordner.tiles.length;
-    const aktive = alleIn(ordner.id).filter((kachel) => kachelAn(kachel, umfeld)).length;
-    const arten = [...new Set(alleIn(ordner.id).map((kachel) => artSymbol(kachel, umfeld)))].slice(0, 3);
-    const neben = [
-      `${kachelzahl} ${kachelzahl === 1 ? "Kachel" : "Kacheln"}`,
-      unter > 0 ? `${unter} Ordner` : null,
-      aktive > 0 ? `${aktive} an` : null,
-    ]
-      .filter(Boolean)
-      .join(", ");
-
-    return {
-      id: `F:${ordner.id}`,
-      node: (
-        <Kachel
-          symbol="ordner"
-          farbe="#4f7a6a"
-          name={ordner.name}
-          neben={neben}
-          symbolProps={
-            sortMode
-              ? {
-                  className: "kt-ablage",
-                  title: "Hier ablegen: in diesen Ordner legen",
-                  onDragOver: (e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    e.currentTarget.classList.add("ziel");
-                  },
-                  onDragLeave: (e) => {
-                    e.currentTarget.classList.remove("ziel");
-                  },
-                  onDrop: (e) => {
-                    e.currentTarget.classList.remove("ziel");
-                    ordnerDrop(ordner)(e);
-                  },
-                }
-              : undefined
-          }
-          ziel={
-            sortMode
-              ? undefined
-              : { onClick: () => setOpenFolder(ordner.id), label: `Ordner ${ordner.name} öffnen, ${neben}` }
-          }
-          rechts={
-            sortMode ? (
-              <>
-                {seitenKnopf(`F:${ordner.id}`)}
-                {imOrdner && (
-                  <KachelKnopf
-                    symbol="hoch"
-                    label="Ordner eine Ebene höher"
-                    onClick={() => ordnerVerschieben(ordner.id, elternEbene)}
-                  />
-                )}
-                <KachelKnopf
-                  symbol="rechts"
-                  label={`Ordner ${ordner.name} öffnen`}
-                  onClick={() => setOpenFolder(ordner.id)}
-                />
-              </>
-            ) : (
-              <span className="kt-pfeil">
-                {arten.map((a) => (
-                  <Symbol key={a} name={a} groesse={17} />
-                ))}
-                <Symbol name="rechts" groesse={18} />
-              </span>
-            )
-          }
-        />
-      ),
-    };
-  };
 
   const klima = mehrOffen ? tiles.find((x) => x.id === mehrOffen) : undefined;
   const szene = sceneEdit ? tiles.find((x) => x.id === sceneEdit) : undefined;
