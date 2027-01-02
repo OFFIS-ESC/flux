@@ -39,6 +39,26 @@ jobs:
         run: bash homeassistant-app/ablegen.sh v1 /tmp/app && python3 -c "import yaml; c = yaml.safe_load(open('/tmp/app/flux/config.yaml')); assert c['version'] == '1' and set(c['options']) == set(c['schema']), c"
       - name: Skripte prüfen
         run: for f in *.sh homeassistant-app/*.sh; do bash -n "$f"; done; for f in starter/*.mjs werkzeuge/*.mjs; do node --check "$f"; done
+  browser:
+    name: Oberfläche im Browser
+    runs-on: ubuntu-latest # Chrome ist dort schon installiert
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: "*/package-lock.json"
+      - run: npm run test:browser
+      - name: Bilder und Aufzeichnung ablegen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browsertest
+          path: |
+            browsertest/ergebnis
+            browsertest/playwright-report
+          retention-days: 14
   container:
     name: Container
     runs-on: ubuntu-latest

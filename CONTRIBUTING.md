@@ -27,6 +27,7 @@ nächsten freien, eine laufende Installation stört also nicht.
 | `npm run test:kurz` | Form, Typen und die Tests, die deinen Änderungen am nächsten stehen, meist unter einer Minute |
 | `npm run test:kurz -- DATEI` | dasselbe für bestimmte Dateien |
 | `npm test` | alle Tests, rund drei Minuten |
+| `npm run test:browser` | klickt die Oberfläche in Chrome durch, rund zwei Minuten |
 | `npm run format` | den Code in die gemeinsame Form bringen |
 | `npm run doku` | die erzeugten Dokumente erneuern |
 
@@ -121,6 +122,16 @@ unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Jede braucht 
 `test/hilfe.test.ts`. Neue Tabellen und Spalten für Messwerte gehören in
 `server/src/betrieb/dataexport.ts`, sonst schlägt `test/datensicherung.test.ts` an. Geräte werden in den Tests nachgestellt, nie
 echte angesprochen. Wer einen Fehler behebt, legt einen Test dazu, der ohne die Korrektur scheitert.
+
+### Browsertests
+
+`npm run test:browser` startet das Beispielhaus und klickt die Oberfläche durch: Jede Seite muss sich am Rechner und am
+Handy ohne Fehler öffnen, dazu kommen Abläufe wie „Regel anlegen“ oder „Raum verschieben“. GitHub macht das bei jedem Pull
+Request. Scheitert dort etwas, liegen Bilder und eine Aufzeichnung unter „Artifacts“.
+
+Eine neue Seite prüft der Test von selbst mit. Für einen neuen Ablauf legst du eine Datei in `browsertest/test` an, Vorbild
+ist `grundriss.spec.ts`. Jede Datei bekommt ein eigenes, frisches Beispielhaus. Elemente werden so gesucht, wie Menschen sie
+finden, über Beschriftung und Rolle (`getByRole`, `getByLabel`). Mit `npm run test:browser -- NAME --ui` siehst du zu.
 
 ### Neue Schnittstellen und Berechtigungen
 

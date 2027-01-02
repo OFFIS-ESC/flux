@@ -810,10 +810,8 @@ export function HeizlastPage() {
         <Karte titel="Noch unvollständig" zusatz={String(offen.length)}>
           {offen.map((r) => (
             <div key={r.id} className="ui-posten">
-              <div>
-                {r.name}
-                <div className="ui-neben">Es fehlt: {r.fehlt.join(", ")}</div>
-              </div>
+              <span>{r.name}</span>
+              <div className="ui-neben">Es fehlt: {r.fehlt.join(", ")}</div>
             </div>
           ))}
         </Karte>

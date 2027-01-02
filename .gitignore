@@ -1,5 +1,7 @@
 node_modules/
 dist/
+browsertest/ergebnis/
+browsertest/playwright-report/
 *.tsbuildinfo
 .DS_Store
 .vscode/

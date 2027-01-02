@@ -1,0 +1,12 @@
+{
+  "name": "flux-browsertest",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Klickt die Oberfläche mit dem Beispielhaus im Browser durch. Aufruf: npm run test:browser",
+  "devDependencies": {
+    "@playwright/test": "^1.60.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.5.4"
+  }
+}

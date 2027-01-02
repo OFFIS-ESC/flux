@@ -19,7 +19,7 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [x] Die acht größten Funktionen aufteilen
 - [ ] Die übrigen Funktionen über 400 Zeilen aufteilen
 - [ ] Genauere Typen für Messwerte und Ladeplaner
-- [ ] Automatische Tests der Oberfläche im Browser
+- [x] Automatische Tests der Oberfläche im Browser
 
 ## Später
 
