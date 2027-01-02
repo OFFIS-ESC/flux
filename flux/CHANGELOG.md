@@ -1,3 +1,10 @@
+## 830
+
+- LED-Streifen mit WLED (neu): FLUX liest und schaltet sie direkt, mit Kachel, Helligkeit und Regeln. Die Anbindung ist noch nicht an echter Hardware geprüft
+- Quellen: Die Testabfrage von Luftsensor und 3D-Drucker zeigt Einheiten und die üblichen Bezeichnungen
+- Technik: Neue Geräte brauchen nur noch einen Ordner und zwei Einträge. Die Anleitung „Neues Gerät in 30 Minuten“ führt durch. Luftsensor, Lüftung und 3D-Drucker sind schon umgestellt
+- Technik: Der Code ist nach Fachgebieten geordnet, mit ausgeschriebenen Namen und kürzeren Zeilen. `npm run dev` startet alles zum Entwickeln
+
 ## 829
 
 - Liveansicht der Heizung: Auch mit Gas, Öl, Fernwärme, BHKW oder ganz ohne zentrale Heizung zeigt das Haus jetzt solare Gewinne, Wärmeverluste und gespeicherte Wärme. Bisher standen sie nur bei der Wärmepumpe
@@ -72,13 +79,4 @@
 - Gesamtansicht am Handy: Zuerst erscheinen nur die Stromflüsse. Die Kacheln stehen auf einer linken und einer rechten Seite, zu denen du wischst. Punkte unten zeigen, wo du bist, „Übersicht“ führt zurück in die Mitte
 - Gesamtansicht am Rechner: Ist genug Platz, stehen die Kacheln links und rechts neben der Grafik, sonst wie bisher darunter
 - Kacheln und Ordner lassen sich unter „Anpassen“ der linken oder rechten Seite zuordnen, mit dem Pfeil oder durch Ziehen. Anfangs steht die erste Hälfte links und die zweite rechts
-
-## 820
-
-- Gebäude & Anlagen: Neues 3D-Modell des Hauses, frei drehbar, mit Nordpfeil und Schnitt durch jedes Geschoss. Es entsteht aus Grundriss, Raumhöhen, Fenstern und Dach. Fehlende oder angenommene Angaben stehen unter dem Bild, mit dem Weg zur passenden Eingabe
-- Gebäude & Anlagen: Dachform, Neigung, Richtung, Kniestock und Dachüberstand lassen sich eintragen. Stehen Dachflächen bei den Räumen, leitet FLUX Form und Neigung daraus ab
-- Homematic IP: Die Alarmanlage lässt sich wieder scharf schalten. Neuere Zentralen kennen andere Zonen und lehnten den Befehl mit „UNKNOWN_GROUP“ ab
-- Homematic IP: Verhindert ein offenes Fenster oder ein gestörtes Gerät das Scharfschalten, nennt FLUX es beim Namen. Bisher hätte es ausgesehen, als sei die Anlage scharf
-- Import / Export: Die Messreihen der Geräte lassen sich nach Quelle und Messwert aufschlüsseln, mit Datensätzen je Tag
-- Wärmepumpe: Sind zusätzliche Messwerte zum Aufzeichnen ausgewählt, speicherte FLUX alle Werte bei jeder Abfrage. Jetzt geschieht das wieder nur, wenn sich etwas ändert, sonst alle fünf Minuten
 
