@@ -1,3 +1,11 @@
+## 833
+
+- Ladeorte bewerten (neu): Zu jedem Ladevorgang unterwegs lassen sich Ort, Notiz und Sterne für Ladeerlebnis und Umgebung angeben, im Ladeplaner unter „Schon geladen“ und beim Elektroauto. Den Punkt auf der Karte findest du über die Suche, durch Antippen oder über den Standort des Autos, mit https auch über den des Handys
+- Ladeorte (neue Seite unter Mobilität): alle bewerteten Orte als Stecknadeln auf der Karte, mit Filter nach Anbieter und Sternen. Wer den Standort des Autos nicht sehen darf, sieht auch die Ladeorte nicht
+- Ladeplaner: „Szenario weitergeben“ lässt die besuchten Orte weg
+- Demo im Browser: FLUX lässt sich unter https://offis-esc.github.io/flux/ ohne Installation ausprobieren
+- Technik: README und Anleitung zum Mitmachen gibt es als Kurzfassung auf Englisch. React 19, TypeScript 7 und PDF.js 6
+
 ## 832
 
 - Heizlast: Auf dem Handy passt die Seite wieder in die Breite. Der Hinweis auf fehlende Angaben ragte über den Rand hinaus
@@ -67,12 +75,4 @@
 - Fehler in verständlichen Sätzen: was los ist und was hilft. Die technische Meldung steht getrennt darunter zum Aufklappen. Das gilt für Quellen, Statusseite, Störungen und die Ersten Schritte
 - Quellen: Liefert eine Quelle nichts, ist sie in der Liste rot markiert, und der Grund steht beim Aufklappen gleich oben
 - „Verbindung testen“ nennt Messwerte, zu denen das Gerät nichts geliefert hat, etwa bei einem Tippfehler im JSON-Pfad
-
-## 823
-
-- 3D-Ansicht: Ein einzelnes Geschoss erscheint in voller Höhe statt auf 1,2 m abgeschnitten, ohne die Geschosse darunter. Alle Fenster und Türen stehen dort wie am ganzen Haus, auch auf der Innenseite der Wände. Bisher fehlten höher sitzende Fenster, zum Beispiel in der Küche
-- Gebäude & Anlagen: Grundriss und 3D-Ansicht teilen sich einen Platz und lassen sich oben umschalten. Der eigene Abschnitt am Ende der Seite entfällt
-- Zähler stehen jetzt auf den Tarifseiten: „Stromtarif & Zähler“, „Wassertarif & Zähler“ und „Brennstofftarif & Zähler“. Die Seite „Zähler“ entfällt
-- Zähler: Verwaltet wird der Zähler am Hausanschluss selbst, einmal je Art, statt ein Eintrag je Quelle. Beim Eintragen kreuzt du an, welche Quellen ihn ablesen. Nur bei ihnen rechnet FLUX den Tausch heraus, ein Gerät mit eigener Messung bleibt unberührt. Frühere Einträge ziehen mit um
-- Elektroauto-Kachel: Kennt evcc den Ladestand nicht, zeigt sie wie die Seite „Elektroauto“ den Wert des Fahrzeugs statt 0 %. Dazu kommen Ladeziel, „Fertig in“ und „Fertig um“, ohne Ladung die Reichweite
 
