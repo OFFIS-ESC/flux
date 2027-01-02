@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, mock, test } from "node:test";
 import { createServer, type AddressInfo } from "node:net";
 
-const B = await import("../src/mqttbroker.js");
-const L = await import("../src/accessreader.js");
-const C = await import("../src/accesscontrol.js");
-const S = await import("../src/stoerungen.js");
+const B = await import("../src/netzwerk/mqttbroker.js");
+const L = await import("../src/geraete/accessreader.js");
+const C = await import("../src/geraete/accesscontrol.js");
+const S = await import("../src/betrieb/stoerungen.js");
 const db = await import("../src/db.js");
 const leser = { id: "tuer", label: "Tür", role: "accessReader", enabled: true, intervalSec: 5, fields: [] } as any;
 const getan: string[] = [];
@@ -211,7 +211,7 @@ test("Push bei abgewiesenen Eingaben: ohne PIN im Text, gebündelt und im Protok
     post.push({ url: String(u), text: String(o.body) });
     return new Response("", { status: kaputt ? 500 : 200 });
   }) as any;
-  const N = await import("../src/notify.js");
+  const N = await import("../src/nutzer/notify.js");
   const texte = () => post.splice(0).map((x) => x.text);
   const leeren = () => {
     while (post.length) post.pop();

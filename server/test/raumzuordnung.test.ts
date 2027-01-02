@@ -13,7 +13,7 @@ import {
   ordneRaumZu,
   type ExternerRaum,
 } from "../src/gemeinsam/anlage/modell.js";
-import { externeRaeume, type RaumGeraet } from "../src/raeume.js";
+import { externeRaeume, type RaumGeraet } from "../src/waerme/raeume.js";
 
 const r = (system: string, name: string, geraete: string[] = [], geschoss?: string): ExternerRaum => ({
   system,

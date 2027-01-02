@@ -21,8 +21,8 @@ writeFileSync(
 
 const C = await import("../src/config.js");
 const A = await import("../src/homeassistant/app.js");
-const X = await import("../src/mqttExtClient.js");
-const M = await import("../src/mqttClient.js");
+const X = await import("../src/netzwerk/mqttExtClient.js");
+const M = await import("../src/netzwerk/mqttClient.js");
 const db = await import("../src/db.js");
 
 const warte = async (f: () => boolean) => {

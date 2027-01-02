@@ -11,7 +11,7 @@
 // climate, device_tracker. Was ein Schloss, Tor oder eine Alarmanlage sein kann, bekommt „lock“ und
 // wird damit weder angeboten noch geschaltet.
 
-import type { SourceConfig } from "../sources.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import { istSystem, SYSTEMNAME, zerlege, type SystemArt, type Teil } from "../gemeinsam/systeme/ausdruck.js";
 
 export interface Zustand {

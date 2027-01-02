@@ -4,10 +4,10 @@
 // Schnittstellen zum Verwalten der Strom-, Gas- und Wasserzähler und zum Eintragen eines Zählerwechsels.
 
 import { Router } from "express";
-import { neuRechnen } from "../brennstoff.js";
+import { neuRechnen } from "../waerme/brennstoff.js";
 import { getSources } from "../poller.js";
-import { vergleichNeu } from "../waermebilanz.js";
-import * as z from "../zaehler.js";
+import { vergleichNeu } from "../waerme/waermebilanz.js";
+import * as z from "../strom/zaehler.js";
 
 export const router = Router();
 

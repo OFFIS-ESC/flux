@@ -12,18 +12,18 @@ import {
   parseMarstekTarget,
   readMarstek,
   setMarstekMode,
-} from "../marstek.js";
+} from "../geraete/marstek.js";
 import {
   clearBalancerLog,
   getBalancerLogInfo,
   getBalancerLogRows,
   startBalancerLog,
   stopBalancerLog,
-} from "../marstekCt.js";
-import { readMarstekModbusControl, setMarstekModbusBackup, setMarstekModbusForce } from "../marstekModbus.js";
+} from "../geraete/marstekCt.js";
+import { readMarstekModbusControl, setMarstekModbusBackup, setMarstekModbusForce } from "../geraete/marstekModbus.js";
 import { getLastRead, getSources } from "../poller.js";
-import { getSwitchState, resolveSwitchChannel } from "../switch.js";
-import { setZendureMode } from "../zendure.js";
+import { getSwitchState, resolveSwitchChannel } from "../quellen/switch.js";
+import { setZendureMode } from "../geraete/zendure.js";
 import { effConnection, firstMarstek, isoToday, withTimeout } from "./gemeinsam.js";
 
 export const router = Router();

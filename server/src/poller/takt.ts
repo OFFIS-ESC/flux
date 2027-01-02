@@ -4,24 +4,24 @@
 // Quellen im Takt abfragen und alles Weitere anstoßen.
 
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
-import * as anomalyModule from "../anomaly.js";
-import { getAllHubSubDevices } from "../ccu.js";
+import * as anomalyModule from "../auswertung/anomaly.js";
+import { getAllHubSubDevices } from "../geraete/ccu.js";
 import { MIN_INTERVAL_SEC } from "../config.js";
 import * as db from "../db.js";
-import { setCustomProfiles } from "../emu.js";
-import { readSource, type SourceReadResult } from "../fetcher.js";
-import { getAllHueSubDevices } from "../hue.js";
-import { log } from "../logger.js";
-import { getLppControlConfig, regelLpp } from "../lppControl.js";
+import { setCustomProfiles } from "../strom/emu.js";
+import { readSource, type SourceReadResult } from "../quellen/fetcher.js";
+import { getAllHueSubDevices } from "../geraete/hue.js";
+import { log } from "../betrieb/logger.js";
+import { getLppControlConfig, regelLpp } from "../strom/lppControl.js";
 import { ergaenze } from "../homeassistant/ergaenzung.js";
-import { fortlaufend } from "../zaehler.js";
-import { reconcileMqtt } from "../mqttClient.js";
-import { sendNtfy } from "../notify.js";
-import * as pvanlagen from "../pvanlagen.js";
-import { setPersistDisabled } from "../rules.js";
-import type { SourceConfig } from "../sources.js";
-import { pushe, ueberwacht } from "../stoerungen.js";
-import { getSwitchState, resolveSwitchChannel } from "../switch.js";
+import { fortlaufend } from "../strom/zaehler.js";
+import { reconcileMqtt } from "../netzwerk/mqttClient.js";
+import { sendNtfy } from "../nutzer/notify.js";
+import * as pvanlagen from "../strom/pvanlagen.js";
+import { setPersistDisabled } from "../regeln/rules.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { pushe, ueberwacht } from "../betrieb/stoerungen.js";
+import { getSwitchState, resolveSwitchChannel } from "../quellen/switch.js";
 import type { FullState } from "../types.js";
 import {
   ensureStatus,
@@ -36,7 +36,7 @@ import {
 } from "./messwerte.js";
 import { checkDrosselung, switchStateCache } from "./regelwerk.js";
 import { loadStartDaySums, recomputeDay } from "./tageswerte.js";
-import { tagVon } from "../urlaub.js";
+import { tagVon } from "../regeln/urlaub.js";
 import { EIGENER_ABRUF, datenbankFehler, pruefeZustand } from "./pruefung.js";
 import { getState } from "./uebersicht.js";
 import {
@@ -46,9 +46,9 @@ import {
   machtWarmwasser,
   verarbeiteBrenner,
   verarbeiteBrennstoff,
-} from "../brennstoff.js";
-import { ortVorschlag, reihenName, zahlMit } from "../zuordnung.js";
-import { verarbeiteWaerme } from "../warmwasser.js";
+} from "../waerme/brennstoff.js";
+import { ortVorschlag, reihenName, zahlMit } from "../quellen/zuordnung.js";
+import { verarbeiteWaerme } from "../waerme/warmwasser.js";
 import { viertelstundenEnde } from "./viertelstunden.js";
 import { letzteEntnahme } from "./wasser.js";
 import { live, now, nowSecondsIso, sourceById, sourceEnabled, sources } from "./zustand.js";

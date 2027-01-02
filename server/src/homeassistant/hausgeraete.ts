@@ -8,9 +8,9 @@
 // Gelesen und geschaltet wird nur, was der Nutzer einzeln ausgewählt hat. Schlösser, Alarmanlagen,
 // Garagen und Tore stehen gar nicht erst zur Auswahl.
 
-import type { HubKind, HubSnapshot, HubSubDevice } from "../ccu.js";
-import type { HueBridgeSnapshot, HueSubDevice } from "../hue.js";
-import type { SourceConfig } from "../sources.js";
+import type { HubKind, HubSnapshot, HubSubDevice } from "../geraete/ccu.js";
+import type { HueBridgeSnapshot, HueSubDevice } from "../geraete/hue.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import { SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { befehl, domaene, HEIKEL, systemBereit, wortlaut, zustand, type HaEntitaet } from "../systeme/zugriff.js";
 import { erkenne } from "./geraetearten.js";

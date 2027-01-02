@@ -4,7 +4,7 @@
 // Schnittstellen für Menü und Kacheln.
 
 import { Router, type Request, type Response } from "express";
-import { nutzer, schutzAktiv } from "../auth.js";
+import { nutzer, schutzAktiv } from "../nutzer/auth.js";
 import * as db from "../db.js";
 import {
   VORLAGE,
@@ -17,8 +17,8 @@ import {
   saeubere,
   saeubereOrdner,
   zurVorlage,
-} from "../kacheln.js";
-import { rechteVon } from "../rechte.js";
+} from "../nutzer/kacheln.js";
+import { rechteVon } from "../nutzer/rechte.js";
 
 export const router = Router();
 

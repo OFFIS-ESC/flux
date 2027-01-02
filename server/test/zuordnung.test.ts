@@ -9,11 +9,11 @@ import { setzePlatz, PLAETZE, platzArt } from "../../web/src/haPlaetze.js";
 import { rolleWechseln, setzeZweck, zuordnungFehlt, zweckeFuer } from "../../web/src/quellenModell.js";
 
 const db = await import("../src/db.js");
-const Z = await import("../src/zuordnung.js");
-const { extractFields } = await import("../src/fetcher.js");
-const H = await import("../src/heishamon.js");
+const Z = await import("../src/quellen/zuordnung.js");
+const { extractFields } = await import("../src/quellen/fetcher.js");
+const H = await import("../src/geraete/heishamon.js");
 const E = await import("../src/homeassistant/energie.js");
-const { collectSection, applySection } = (await import("../src/importexport.js")) as any;
+const { collectSection, applySection } = (await import("../src/betrieb/importexport.js")) as any;
 after(() => db.schliesse());
 
 const f = (label: string, unit: string, x: object = {}) =>

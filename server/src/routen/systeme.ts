@@ -18,18 +18,18 @@ import {
   starteEingang,
   type EinKonfig,
 } from "../homeassistant/eingang.js";
-import { ortVorschlag } from "../zuordnung.js";
+import { ortVorschlag } from "../quellen/zuordnung.js";
 import { istSystem, SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { ABFRAGE, AUSGANG } from "../systeme/ausgang.js";
 import { entitaeten, systemBereit } from "../systeme/zugriff.js";
 import { RESTSYSTEME, speichere, zugang, type RestSystem, type Zugang } from "../systeme/zugang.js";
-import { erklaere } from "../fehlertexte.js";
+import { erklaere } from "../betrieb/fehlertexte.js";
 import { aendere, vorschau } from "../homeassistant/energie.js";
 import { entferneHistorie, historieStand, starteHistorie } from "../homeassistant/historie.js";
 import { kanalVon, kandidaten, leseHaus } from "../homeassistant/hausgeraete.js";
 import { getSources, setSources } from "../poller.js";
 import { validateGridCoreValues } from "./gemeinsam.js";
-import type { SourceConfig } from "../sources.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import {
   haKonfig,
   haStand,
@@ -38,7 +38,7 @@ import {
   speichereHa,
   starteHomeAssistant,
   type HaKonfig,
-} from "../homeassistant.js";
+} from "../homeassistant/homeassistant.js";
 
 export const router = Router();
 

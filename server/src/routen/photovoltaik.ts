@@ -4,7 +4,7 @@
 // Schnittstellen für PV-Anlagen, Prognose, Wetter und Ladeplaner.
 
 import { Router } from "express";
-import { aussenLuft } from "../raeume.js";
+import { aussenLuft } from "../waerme/raeume.js";
 import * as db from "../db.js";
 import {
   eigeneLadungen,
@@ -14,10 +14,10 @@ import {
   speichereLadung,
   ladeplanerConfigSpeichern,
   loesePlan,
-} from "../ladeplaner.js";
+} from "../mobilitaet/ladeplaner.js";
 import { getPvCurrentSlot, getSources } from "../poller.js";
-import * as pvanlagen from "../pvanlagen.js";
-import { holeWetter } from "../wetter.js";
+import * as pvanlagen from "../strom/pvanlagen.js";
+import { holeWetter } from "../auswertung/wetter.js";
 import { isoToday } from "./gemeinsam.js";
 
 export const router = Router();

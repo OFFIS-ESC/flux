@@ -15,15 +15,15 @@ import {
   setzeStartpasswort,
   vomSelbenRechner,
   zugriffsschutz,
-} from "./auth.js";
-import { getAllHubSubDevices } from "./ccu.js";
+} from "./nutzer/auth.js";
+import { getAllHubSubDevices } from "./geraete/ccu.js";
 import { PORT } from "./config.js";
 import * as db from "./db.js";
 import { getSources, quellenFrisch, startPoller } from "./poller.js";
 import { regelGesperrt } from "./homeassistant/bedienung.js";
 import { starteSeitenleiste } from "./homeassistant/app.js";
-import { stoppeHomeAssistant } from "./homeassistant.js";
-import * as pvanlagen from "./pvanlagen.js";
+import { stoppeHomeAssistant } from "./homeassistant/homeassistant.js";
+import * as pvanlagen from "./strom/pvanlagen.js";
 import { router as anlage } from "./routen/anlage.js";
 import { router as auswertung } from "./routen/auswertung.js";
 import { router as daten } from "./routen/daten.js";
@@ -46,9 +46,9 @@ import { router as verbrauch } from "./routen/verbrauch.js";
 import { router as waerme } from "./routen/waerme.js";
 import { router as zaehler } from "./routen/zaehler.js";
 import { router as waermepumpe } from "./routen/waermepumpe.js";
-import { fangeProgrammfehler, schnittstellenFehler } from "./fehler.js";
-import { feinpruefung } from "./rechte.js";
-import { startSpotScheduler } from "./spotprices.js";
+import { fangeProgrammfehler, schnittstellenFehler } from "./betrieb/fehler.js";
+import { feinpruefung } from "./nutzer/rechte.js";
+import { startSpotScheduler } from "./strom/spotprices.js";
 import { starteDienste } from "./start.js";
 import { APP_VERSION } from "./version.js";
 

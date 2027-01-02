@@ -8,7 +8,7 @@
 import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { DB_PFAD } from "./config.js";
-import { passwortHash, STARTPASSWORT } from "./passwort.js";
+import { passwortHash, STARTPASSWORT } from "./nutzer/passwort.js";
 
 if (!existsSync(DB_PFAD)) {
   console.error(`Keine Datenbank gefunden: ${DB_PFAD}`);

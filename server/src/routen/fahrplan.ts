@@ -4,13 +4,13 @@
 // Schnittstellen und Berechnung für den Fahrplan der Wärmepumpe.
 
 import { Router } from "express";
-import { einspeiseWertEur } from "../costs.js";
+import { einspeiseWertEur } from "../strom/costs.js";
 import * as db from "../db.js";
-import { optimiereFahrplan } from "../fahrplanOpt.js";
-import { sendNtfy } from "../notify.js";
-import { berechneEmpfehlung, getSteuerParams, setSteuerParams } from "../steuerempfehlung.js";
+import { optimiereFahrplan } from "../waerme/fahrplanOpt.js";
+import { sendNtfy } from "../nutzer/notify.js";
+import { berechneEmpfehlung, getSteuerParams, setSteuerParams } from "../waerme/steuerempfehlung.js";
 import { hatWetterQuelle } from "./photovoltaik.js";
-import { gemessenerVerlust } from "../hauswerte.js";
+import { gemessenerVerlust } from "../waerme/hauswerte.js";
 import {
   autarkieFuerStunde,
   copFuerPlan,

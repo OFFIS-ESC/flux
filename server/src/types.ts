@@ -903,8 +903,8 @@ export interface SourceStatus {
 
 // Kompletter State, der per SSE an den Browser geht
 export interface FullState {
-  stoerungen: import("./stoerungen.js").Stoerung[];
-  brennstoff: import("./brennstoff.js").BrennstoffLive[]; // leer ohne Brennstoffzähler
+  stoerungen: import("./betrieb/stoerungen.js").Stoerung[];
+  brennstoff: import("./waerme/brennstoff.js").BrennstoffLive[]; // leer ohne Brennstoffzähler
   live: LiveData;
   day: DayData;
   history: HistoryEntry[];

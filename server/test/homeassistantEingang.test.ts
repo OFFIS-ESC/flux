@@ -8,16 +8,16 @@ import { createRequire } from "node:module";
 import { after, before, test } from "node:test";
 
 const E = await import("../src/homeassistant/eingang.js");
-const H = await import("../src/homeassistant.js");
+const H = await import("../src/homeassistant/homeassistant.js");
 const S = await import("../src/systeme/zugriff.js");
 const G = await import("../src/homeassistant/geraete.js");
 const P = await import("../src/poller.js");
 const { isFreshForControl, lastRead, recordSuccess } = await import("../src/poller/messwerte.js");
-const { switchSource, getSwitchState } = await import("../src/switch.js");
+const { switchSource, getSwitchState } = await import("../src/quellen/switch.js");
 const db = await import("../src/db.js");
-const C = await import("../src/ccu.js");
-const { aussenLuft, heizRaeume, raumTemperatur } = await import("../src/raeume.js");
-const { readSource } = await import("../src/fetcher.js");
+const C = await import("../src/geraete/ccu.js");
+const { aussenLuft, heizRaeume, raumTemperatur } = await import("../src/waerme/raeume.js");
+const { readSource } = await import("../src/quellen/fetcher.js");
 const { WebSocketServer } = createRequire(createRequire(import.meta.url).resolve("mqtt"))("ws");
 
 const warte = async (f: () => boolean) => {

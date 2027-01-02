@@ -18,7 +18,7 @@ const KURZE_NAMEN = 0; // ein oder zwei Zeichen in Blöcken über 10 Zeilen
 // Erlaubt sind gängige Abkürzungen, Zähler und Koordinaten.
 const ERLAUBT = new Set("id ts db wp ww vs ha pv ok ip ms kw fs _ i j x y z dx dy x0 x1 x2 y0 y1 y2 X Y Z".split(" "));
 // Die Osterformel rechnet mit den Buchstaben, mit denen sie überall steht.
-const FORMELN = ["server/src/emu.ts"];
+const FORMELN = ["server/src/strom/emu.ts"];
 
 const WURZEL = path.join(import.meta.dirname, "../..");
 const alle = [...dateien("server/src"), ...dateien("web/src")].filter(

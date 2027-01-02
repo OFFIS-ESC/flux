@@ -3,7 +3,7 @@
 
 // Kleine Helfer, die mehrere Schnittstellen brauchen.
 
-import { parseMarstekTarget } from "../marstek.js";
+import { parseMarstekTarget } from "../geraete/marstek.js";
 import { getSources } from "../poller.js";
 
 // lokales Datum als YYYY-MM-DD

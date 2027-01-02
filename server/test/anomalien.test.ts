@@ -6,7 +6,7 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 
-const A = await import("../src/anomaly.js");
+const A = await import("../src/auswertung/anomaly.js");
 const db = await import("../src/db.js");
 after(() => db.schliesse());
 const T0 = Date.parse("2026-06-10T10:00:00Z");

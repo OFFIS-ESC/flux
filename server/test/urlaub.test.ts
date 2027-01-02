@@ -6,9 +6,9 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, beforeEach, mock, test } from "node:test";
 
-const U = await import("../src/urlaub.js");
-const A = await import("../src/anomaly.js");
-const R = await import("../src/rules.js");
+const U = await import("../src/regeln/urlaub.js");
+const A = await import("../src/auswertung/anomaly.js");
+const R = await import("../src/regeln/rules.js");
 const db = await import("../src/db.js");
 await import("../src/poller.js");
 const um = (tag: number, h = 12, m = 0) => mock.timers.setTime(new Date(2026, 6, tag, h, m).getTime());

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 
 const db = await import("../src/db.js");
-const { messeVorlauf } = await import("../src/vorlaufMessung.js");
+const { messeVorlauf } = await import("../src/waerme/vorlaufMessung.js");
 
 after(() => {
   db.schliesse();

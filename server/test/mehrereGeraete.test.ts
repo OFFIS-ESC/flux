@@ -6,14 +6,14 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { SourceConfig } from "../src/sources.js";
+import type { SourceConfig } from "../src/quellen/sources.js";
 
 const db = await import("../src/db.js");
-const W = await import("../src/wpkpi.js");
-const M = await import("../src/warmwasser.js");
-const WW = await import("../src/wwkpi.js");
-const B = await import("../src/waermebilanz.js");
-const G = await import("../src/wpGeraet.js");
+const W = await import("../src/waerme/wpkpi.js");
+const M = await import("../src/waerme/warmwasser.js");
+const WW = await import("../src/waerme/wwkpi.js");
+const B = await import("../src/waerme/waermebilanz.js");
+const G = await import("../src/waerme/wpGeraet.js");
 const { db: sql } = await import("../src/db/verbindung.js");
 after(() => db.schliesse());
 

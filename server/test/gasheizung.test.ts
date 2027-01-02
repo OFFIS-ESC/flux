@@ -17,9 +17,9 @@ import {
 } from "../../web/src/gasheizungModell.js";
 
 const db = await import("../src/db.js");
-const C = await import("../src/ccu.js");
+const C = await import("../src/geraete/ccu.js");
 const P = await import("../src/poller.js");
-const { heizRaeume } = await import("../src/raeume.js");
+const { heizRaeume } = await import("../src/waerme/raeume.js");
 const { kesselZweck } = await import("../src/homeassistant/geraetearten.js");
 
 after(() => {

@@ -13,10 +13,10 @@ import { erkenne, felderFuer, hinweisFuer, ROLLE, kesselZweck } from "./geraetea
 import { ALS_APP, DEMO } from "../config.js";
 import { APP_WS, appToken } from "./app.js";
 import * as db from "../db.js";
-import type { SourceConfig } from "../sources.js";
-import type { Erklaerung } from "../fehlertexte.js";
-import { behoben, erklaere, stoerung, mitTechnik } from "../stoerungen.js";
-import { instanz } from "../homeassistant.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import type { Erklaerung } from "../betrieb/fehlertexte.js";
+import { behoben, erklaere, stoerung, mitTechnik } from "../betrieb/stoerungen.js";
+import { instanz } from "./homeassistant.js";
 import { rechnung, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import {
   domaene,

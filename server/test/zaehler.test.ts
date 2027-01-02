@@ -7,9 +7,9 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 
 const db = await import("../src/db.js");
-const Z = await import("../src/zaehler.js");
-const B = await import("../src/brennstoff.js");
-const S = await import("../src/stoerungen.js");
+const Z = await import("../src/strom/zaehler.js");
+const B = await import("../src/waerme/brennstoff.js");
+const S = await import("../src/betrieb/stoerungen.js");
 after(() => db.schliesse());
 const heute = B.tagIso(new Date());
 const vor = (n: number) => B.plusTage(heute, -n);

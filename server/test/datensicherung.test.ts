@@ -6,8 +6,8 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 
-const X = await import("../src/dataexport.js");
-const E = await import("../src/importexport.js");
+const X = await import("../src/betrieb/dataexport.js");
+const E = await import("../src/betrieb/importexport.js");
 const db = await import("../src/db.js");
 const d = db.default;
 after(() => db.schliesse());

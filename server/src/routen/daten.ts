@@ -17,13 +17,20 @@ import {
   sqlSchema,
   sqlSchreibt,
   reihenUmfang,
-} from "../dataexport.js";
-import { getAllHubSubDevices } from "../ccu.js";
+} from "../betrieb/dataexport.js";
+import { getAllHubSubDevices } from "../geraete/ccu.js";
 import * as db from "../db.js";
-import { loadEebusConfig } from "../eebus.js";
-import { applyImport, buildExport, countSection, type ImportMode, inspectImport, SECTIONS } from "../importexport.js";
-import { loadLpcMonitorConfig } from "../lpcMonitor.js";
-import { loadLppControlConfig } from "../lppControl.js";
+import { loadEebusConfig } from "../strom/eebus.js";
+import {
+  applyImport,
+  buildExport,
+  countSection,
+  type ImportMode,
+  inspectImport,
+  SECTIONS,
+} from "../betrieb/importexport.js";
+import { loadLpcMonitorConfig } from "../strom/lpcMonitor.js";
+import { loadLppControlConfig } from "../strom/lppControl.js";
 import { getSources, setSources } from "../poller.js";
 import { validateGridCoreValues } from "./gemeinsam.js";
 

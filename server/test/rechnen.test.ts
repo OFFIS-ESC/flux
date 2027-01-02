@@ -5,12 +5,13 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const { bezugspreisVS, einspeiseWertEur, einspeiseVerguetungVSRegel, netzentgeltCt } = await import("../src/costs.js");
-const { evalFormula } = await import("../src/formula.js");
-const { sqlSchreibt, expectedSlotsForDay } = await import("../src/dataexport.js");
-const { istNeuer } = await import("../src/updates.js");
-const { CtBalancer } = await import("../src/ctBalancer.js");
-const { optimiereFahrplan } = await import("../src/fahrplanOpt.js");
+const { bezugspreisVS, einspeiseWertEur, einspeiseVerguetungVSRegel, netzentgeltCt } =
+  await import("../src/strom/costs.js");
+const { evalFormula } = await import("../src/regeln/formula.js");
+const { sqlSchreibt, expectedSlotsForDay } = await import("../src/betrieb/dataexport.js");
+const { istNeuer } = await import("../src/betrieb/updates.js");
+const { CtBalancer } = await import("../src/strom/ctBalancer.js");
+const { optimiereFahrplan } = await import("../src/waerme/fahrplanOpt.js");
 const db = await import("../src/db.js");
 const nah = (ist: number, soll: number) => assert.ok(Math.abs(ist - soll) < 1e-9, `${ist} statt ${soll}`);
 

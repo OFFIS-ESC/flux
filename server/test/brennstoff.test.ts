@@ -5,11 +5,11 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { SourceConfig } from "../src/sources.js";
+import type { SourceConfig } from "../src/quellen/sources.js";
 
 const db = await import("../src/db.js");
-const B = await import("../src/brennstoff.js");
-const W = await import("../src/waermebilanz.js");
+const B = await import("../src/waerme/brennstoff.js");
+const W = await import("../src/waerme/waermebilanz.js");
 after(() => db.schliesse());
 
 const q = (id: string, x: object = {}): SourceConfig =>

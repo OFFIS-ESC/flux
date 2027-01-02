@@ -3,7 +3,7 @@
 
 // Aktueller Strompreis.
 
-import { bezugspreisVS, einspeiseVerguetungVS, preisAm } from "../costs.js";
+import { bezugspreisVS, einspeiseVerguetungVS, preisAm } from "../strom/costs.js";
 import * as db from "../db.js";
 import { computeStrompreis } from "./zustand.js";
 

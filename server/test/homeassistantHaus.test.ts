@@ -9,9 +9,9 @@ import { after, before, test } from "node:test";
 
 const E = await import("../src/homeassistant/eingang.js");
 const H = await import("../src/homeassistant/hausgeraete.js");
-const { readSource } = await import("../src/fetcher.js");
-const ccu = await import("../src/ccu.js");
-const hue = await import("../src/hue.js");
+const { readSource } = await import("../src/quellen/fetcher.js");
+const ccu = await import("../src/geraete/ccu.js");
+const hue = await import("../src/geraete/hue.js");
 const db = await import("../src/db.js");
 const { WebSocketServer } = createRequire(createRequire(import.meta.url).resolve("mqtt"))("ws");
 

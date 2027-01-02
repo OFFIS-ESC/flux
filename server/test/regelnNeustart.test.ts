@@ -70,7 +70,7 @@ test("Sperren und von Hand gestartete Regeln überstehen den Neustart", async ()
   const alle = [einmal, zeit, hand];
   db.saveRules(alle);
   const lade = async (n: number) => {
-    const R = (await import(`../src/rules.js?neustart=${n}`)) as typeof import("../src/rules.js");
+    const R = (await import(`../src/regeln/rules.js?neustart=${n}`)) as typeof import("../src/regeln/rules.js");
     const fade: boolean[] = [];
     R.setCtFadeoutProvider((x) => {
       fade.push(x);

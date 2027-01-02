@@ -4,10 +4,10 @@
 // Schnittstellen für Geräte: Wallbox, Fahrzeug, Lüftung, Klima, MQTT, Smart Meter Gateway und weitere.
 
 import { Router } from "express";
-import { getAllAirStates } from "../airsensor.js";
+import { getAllAirStates } from "../geraete/airsensor.js";
 import * as db from "../db.js";
 import { ALS_APP, BROKER_PORT } from "../config.js";
-import { hat, rechteVon } from "../rechte.js";
+import { hat, rechteVon } from "../nutzer/rechte.js";
 import {
   evccSetAlwaysCharge,
   evccSetLimitSoc,
@@ -16,8 +16,8 @@ import {
   evccSetMode,
   evccSetPhases,
   getAllEvccStates,
-} from "../evcc.js";
-import { getFuelState, parseStationIds } from "../fuel.js";
+} from "../geraete/evcc.js";
+import { getFuelState, parseStationIds } from "../geraete/fuel.js";
 import {
   acSetFan,
   acSetMode,
@@ -27,15 +27,15 @@ import {
   acSetWideVane,
   getAcState,
   getAllAcStates,
-} from "../mitsubishiac.js";
-import { getMqttStatus, getMqttTopics } from "../mqttbroker.js";
-import { entferne, erneuere, istLeserThema, legeAn, mqttSchutz, setzeStufe } from "../mqttZugang.js";
-import { ladevorgaenge } from "../ladevorgaenge.js";
-import { getPleosState } from "../pleos.js";
+} from "../geraete/mitsubishiac.js";
+import { getMqttStatus, getMqttTopics } from "../netzwerk/mqttbroker.js";
+import { entferne, erneuere, istLeserThema, legeAn, mqttSchutz, setzeStufe } from "../netzwerk/mqttZugang.js";
+import { ladevorgaenge } from "../mobilitaet/ladevorgaenge.js";
+import { getPleosState } from "../geraete/pleos.js";
 import { getSources, getState } from "../poller.js";
-import { getAllPrusaStates } from "../prusa.js";
-import { getSmgwState, readSmgwState, setSmgwState, TAF_KATALOG } from "../smgw.js";
-import { getAllValloxStates, valloxSetPower, valloxSetSpeed } from "../vallox.js";
+import { getAllPrusaStates } from "../geraete/prusa.js";
+import { getSmgwState, readSmgwState, setSmgwState, TAF_KATALOG } from "../geraete/smgw.js";
+import { getAllValloxStates, valloxSetPower, valloxSetSpeed } from "../geraete/vallox.js";
 
 export const router = Router();
 

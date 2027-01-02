@@ -4,33 +4,40 @@
 // Schnittstellen für Wärmepumpe und Warmwasser.
 
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
-import { ladevorgaenge } from "../ladevorgaenge.js";
+import { ladevorgaenge } from "../mobilitaet/ladevorgaenge.js";
 import { Router } from "express";
-import { getAbkuehlung } from "../abkuehlung.js";
-import { getAllHubSubDevices } from "../ccu.js";
+import { getAbkuehlung } from "../waerme/abkuehlung.js";
+import { getAllHubSubDevices } from "../geraete/ccu.js";
 import * as db from "../db.js";
-import { getHeishaRawValue, heishaRawVorhanden } from "../fetcher.js";
+import { getHeishaRawValue, heishaRawVorhanden } from "../quellen/fetcher.js";
 import {
   buildCurveJson,
   HEISHA_COMMANDS,
   HEISHA_CURVE_READ,
   HEISHA_PROFILE_MAP,
   sendHeishaCommands,
-} from "../heishaControl.js";
-import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../heishamon.js";
+} from "../geraete/heishaControl.js";
+import { HEISHA_CATALOG, HEISHA_DEFAULT_NAMES } from "../geraete/heishamon.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
-import { WP_BEDIENEN } from "../rechte.js";
+import { WP_BEDIENEN } from "../nutzer/rechte.js";
 import { lastRead } from "../poller/messwerte.js";
-import { brennstoffLive, brennstoffZaehler, hauptwert, machtWarmwasser, wwFeld, wwZaehler } from "../brennstoff.js";
-import { waermebilanz } from "../waermebilanz.js";
-import { hausRaeume } from "../raeume.js";
-import { HEISHA_ZWECK, feldMit, mitZweck, zahlMit, type Anzeige } from "../zuordnung.js";
-import { pumpeLeistungW, type Zweck } from "../sources.js";
-import { aggregateWpKpi, backfillWpKpi, wpAuswahl, wpKpiJeTag } from "../wpkpi.js";
-import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../wpScheduler.js";
-import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
-import { ARTEN, erzeuger, speicher, speicherListe, speicherVon, waermeerzeuger } from "../warmwasser.js";
-import { istHeishamon, mitBild, steuerWp, wpListe, wpOder } from "../wpGeraet.js";
+import {
+  brennstoffLive,
+  brennstoffZaehler,
+  hauptwert,
+  machtWarmwasser,
+  wwFeld,
+  wwZaehler,
+} from "../waerme/brennstoff.js";
+import { waermebilanz } from "../waerme/waermebilanz.js";
+import { hausRaeume } from "../waerme/raeume.js";
+import { HEISHA_ZWECK, feldMit, mitZweck, zahlMit, type Anzeige } from "../quellen/zuordnung.js";
+import { pumpeLeistungW, type Zweck } from "../quellen/sources.js";
+import { aggregateWpKpi, backfillWpKpi, wpAuswahl, wpKpiJeTag } from "../waerme/wpkpi.js";
+import { istSchedulerAktiv, schalteFahrplan, setSchedulerAktiv } from "../waerme/wpScheduler.js";
+import { getBoostState, istBoostAktiv, startWwBoost, stopWwBoost } from "../waerme/wwBoost.js";
+import { ARTEN, erzeuger, speicher, speicherListe, speicherVon, waermeerzeuger } from "../waerme/warmwasser.js";
+import { istHeishamon, mitBild, steuerWp, wpListe, wpOder } from "../waerme/wpGeraet.js";
 import { anlageLive, wwBetrieb } from "../anlage/live.js";
 import { bestaetigt } from "../anlage/stand.js";
 import {
@@ -43,10 +50,10 @@ import {
   type Extra,
   type WpBau,
 } from "../anlage/wpBau.js";
-import { getAcState } from "../mitsubishiac.js";
-import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../wwkpi.js";
+import { getAcState } from "../geraete/mitsubishiac.js";
+import { aktuelleSpeicherWaerme, computeWwKpi, warmwasserAktivitaet } from "../waerme/wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
-import { gebaeudeJetzt } from "../hauswerte.js";
+import { gebaeudeJetzt } from "../waerme/hauswerte.js";
 
 export const router = Router();
 // `geraet` in der Adresse meint eine Wärmepumpe, ohne Angabe zählen alle zusammen. `speicher` entsprechend den

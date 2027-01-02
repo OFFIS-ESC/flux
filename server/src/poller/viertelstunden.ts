@@ -4,7 +4,7 @@
 // Zählerstände zu Viertelstundenwerten verrechnen.
 
 import * as db from "../db.js";
-import { is42cRole, type SourceConfig } from "../sources.js";
+import { is42cRole, type SourceConfig } from "../quellen/sources.js";
 import type { ConsumerEntry, ViertelstundeEntry } from "../types.js";
 import { batteryOutMeter, energyMetricOf, lastRead } from "./messwerte.js";
 import { lastCurTotals } from "./tageswerte.js";

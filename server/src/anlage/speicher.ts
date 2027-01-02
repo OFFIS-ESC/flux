@@ -5,10 +5,10 @@
 // Was Auswertungen aus dem bestätigten Modell lesen, steht in stand.ts.
 
 import * as db from "../db.js";
-import { getEebusState } from "../eebus.js";
+import { getEebusState } from "../strom/eebus.js";
 import { getSources } from "../poller.js";
-import { loadPvAnlagen } from "../pvanlagen.js";
-import { heizRaeume } from "../raeume.js";
+import { loadPvAnlagen } from "../strom/pvanlagen.js";
+import { heizRaeume } from "../waerme/raeume.js";
 import { leiteAb } from "./ableiten.js";
 import { ladeAnlage } from "./stand.js";
 import { mitStraengen, pvOhneTeil, uebernimmStraenge } from "./pvStraenge.js";

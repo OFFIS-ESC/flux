@@ -12,7 +12,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 
 const A = await import("../src/homeassistant/app.js");
-const { authOeffentlich, authVerwaltung, zugriffsschutz } = await import("../src/auth.js");
+const { authOeffentlich, authVerwaltung, zugriffsschutz } = await import("../src/nutzer/auth.js");
 const db = await import("../src/db.js");
 const app = express();
 app.use(authOeffentlich());

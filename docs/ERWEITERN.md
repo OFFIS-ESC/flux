@@ -25,23 +25,23 @@ Oft reicht das: Liefert das Gerät JSON über HTTP oder MQTT, legt man unter „
 
 ## Ein Gerät mit eigener Anbindung
 
-Als Vorbild eignet sich `server/src/airsensor.ts`, es ist die kleinste.
+Als Vorbild eignet sich `server/src/geraete/airsensor.ts`, es ist die kleinste.
 
 1. **Datei anlegen**, etwa `meingeraet.ts` in `server/src`: eine Funktion, die liest und bei Fehlern `{ ok: false, error }` liefert, dazu `set…State` und `get…State` für den letzten Stand.
-2. **Rolle ergänzen:** `SourceRole` und die Felder für Adresse und Zugang in `SourceConfig` (`server/src/sources.ts`).
-3. **Lesen:** ein Abschnitt in `readSource()` (`server/src/fetcher.ts`). `values` füllen, was in die Strombilanz gehört, `display`, was angezeigt oder ausgewertet wird. Scheitert das Lesen, einen Fehler werfen. Um Wiederholung und Störungsmeldung kümmert sich der Takt.
+2. **Rolle ergänzen:** `SourceRole` und die Felder für Adresse und Zugang in `SourceConfig` (`server/src/quellen/sources.ts`).
+3. **Lesen:** ein Abschnitt in `readSource()` (`server/src/quellen/fetcher.ts`). `values` füllen, was in die Strombilanz gehört, `display`, was angezeigt oder ausgewertet wird. Scheitert das Lesen, einen Fehler werfen. Um Wiederholung und Störungsmeldung kümmert sich der Takt.
 4. **Eingaben beschreiben:** ein Eintrag in `ROLLEN` (`web/src/quellenModell.ts`). Das Formular entsteht daraus.
 5. **Schalten**, falls das Gerät das kann: eine Route, siehe unten, und die Rechte dazu.
 6. **Zuordnung:** Welche Bausteine kann das Gerät messen? `web/src/anlage/messstellen.ts`.
 7. **Test** mit nachgestelltem Gerät, Vorbild `server/test/geraete.test.ts`.
 
-Hat ein Wert eine neue Bedeutung, kommt sie als `Zweck` in `server/src/sources.ts` und in die Auswahl `zweckeFuer()` (`web/src/quellenModell.ts`). Auswertungen lesen sie mit `mitZweck()` oder `zahlMit()`.
+Hat ein Wert eine neue Bedeutung, kommt sie als `Zweck` in `server/src/quellen/sources.ts` und in die Auswahl `zweckeFuer()` (`web/src/quellenModell.ts`). Auswertungen lesen sie mit `mitZweck()` oder `zahlMit()`.
 
 ## Eine Schnittstelle
 
 1. Route in der passenden Datei unter `server/src/routen` anlegen. Eine neue Datei dort in `server/src/index.ts` einbinden.
 2. In `web/src/HilfeApiPage.tsx` beschreiben, als lesend oder ändernd.
-3. Zugriff: Ohne weiteren Eintrag dürfen nur Verwalter. Für „Ansehen“ kommt sie in `LESEN`, für „Bedienen“ in `BEDIENEN` (`server/src/rechte.ts`). Vorher prüfen, dass die Antwort keine Zugangsdaten, Adressen oder persönlichen Angaben enthält.
+3. Zugriff: Ohne weiteren Eintrag dürfen nur Verwalter. Für „Ansehen“ kommt sie in `LESEN`, für „Bedienen“ in `BEDIENEN` (`server/src/nutzer/rechte.ts`). Vorher prüfen, dass die Antwort keine Zugangsdaten, Adressen oder persönlichen Angaben enthält.
 4. Antworten sind JSON mit `ok`. Bei Fehlern `{ ok: false, error }` mit einem Satz, der dem Nutzer hilft.
 
 Daten von außen nie ungeprüft speichern. Muster sind `lesAnlage()` in `server/src/gemeinsam/anlage/modell.ts` und `liesPlan()` in `server/src/gemeinsam/anlage/grundriss.ts`: Unbekanntes fällt weg, Zahlen haben Grenzen.
@@ -58,7 +58,7 @@ Daten von außen nie ungeprüft speichern. Muster sind `lesAnlage()` in `server/
 ## Eine Bedingung oder Aktion für Regeln
 
 1. Art und Felder in `server/src/types.ts` (`RuleCondition` oder `RuleAction`).
-2. Auswerten in `evalConditionInstant()` oder ausführen in `runSingleAction()` (`server/src/rules.ts`). Braucht sie einen neuen Messwert, kommt er in `RuleMetrics` und wird in `server/src/poller/regelwerk.ts` gefüllt.
+2. Auswerten in `evalConditionInstant()` oder ausführen in `runSingleAction()` (`server/src/regeln/rules.ts`). Braucht sie einen neuen Messwert, kommt er in `RuleMetrics` und wird in `server/src/poller/regelwerk.ts` gefüllt.
 3. Beschreibung in `BEDINGUNGEN` oder `AKTIONEN` (`web/src/regelModell.ts`): Bezeichnung, Eingaben und der Satz, der zugeklappt erscheint.
 4. Gibt es sie nur mit bestimmten Geräten? Dann in `regelOhne()` in derselben Datei.
 5. Test in `server/test/regeln.test.ts`, auch für den Fall, dass der Messwert fehlt. Ohne Wert darf keine Regel auslösen.
@@ -77,6 +77,6 @@ Eine neue Frage zu einem vorhandenen Baustein ist nur ein weiteres Feld im selbe
 1. Anlegen in `server/src/db/verbindung.ts`, mit Kommentar zu Einheit und Bedeutung. Für vorhandene Installationen Spalten per `ALTER TABLE` nachrüsten.
 2. Zugriff als Funktion in `server/src/db/` und über `server/src/db.ts` nach außen geben.
 3. Zweck in `TABELLEN` (`server/doku/erzeuge.ts`) eintragen.
-4. Messwerte in die Sicherung aufnehmen (`server/src/dataexport.ts`).
+4. Messwerte in die Sicherung aufnehmen (`server/src/betrieb/dataexport.ts`).
 
 Kleine Einstellungen brauchen keine Tabelle. Dafür gibt es `setSettingRaw()` mit einem Schlüssel.

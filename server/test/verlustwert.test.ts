@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { hausBilanz, verlustwert } from "../src/verlustwert.js";
+import { hausBilanz, verlustwert } from "../src/waerme/verlustwert.js";
 
 const tag = (aussen: number, wk: number, grenze: number) => ({
   aussen,

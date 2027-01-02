@@ -7,7 +7,7 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 
-const { CtBalancer } = await import("../src/ctBalancer.js");
+const { CtBalancer } = await import("../src/strom/ctBalancer.js");
 
 beforeEach(() => {
   mock.timers.reset();

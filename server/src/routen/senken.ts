@@ -5,8 +5,8 @@
 
 import { Router } from "express";
 import * as db from "../db.js";
-import { registerCtDevice } from "../marstekCloud.js";
-import { getCtBalancerSnapshot } from "../marstekCt.js";
+import { registerCtDevice } from "../geraete/marstekCloud.js";
+import { getCtBalancerSnapshot } from "../geraete/marstekCt.js";
 import {
   evalSinkFormula,
   getSinkOutputPower,

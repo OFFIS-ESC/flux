@@ -11,14 +11,14 @@ const A = await import("../src/gemeinsam/systeme/ausdruck.js");
 const Z = await import("../src/systeme/zugriff.js");
 const X = await import("../src/systeme/ausgang.js");
 const Zu = await import("../src/systeme/zugang.js");
-const F = await import("../src/fehlertexte.js");
+const F = await import("../src/betrieb/fehlertexte.js");
 const { schlageVor } = await import("../src/homeassistant/eingang.js");
 const { kandidaten, leseHaus, schalteHaus, schalteLicht } = await import("../src/homeassistant/hausgeraete.js");
 const P = await import("../src/poller.js");
-const { switchSource } = await import("../src/switch.js");
+const { switchSource } = await import("../src/quellen/switch.js");
 const db = await import("../src/db.js");
 const { baueBefehle } = await import("../src/homeassistant/bedienung.js");
-const { readSource } = await import("../src/fetcher.js");
+const { readSource } = await import("../src/quellen/fetcher.js");
 
 const warte = async (f: () => unknown, was = "") => {
   for (let i = 0; i < 300 && !f(); i++) await new Promise((r) => setTimeout(r, 30));

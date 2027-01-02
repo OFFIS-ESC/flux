@@ -3,8 +3,8 @@
 
 // Messquellen, Räume, Abnehmer und eigene Profile.
 
-import { uebernimmAlt } from "../zuordnung.js";
-import { is42cRole, type SourceConfig } from "../sources.js";
+import { uebernimmAlt } from "../quellen/zuordnung.js";
+import { is42cRole, type SourceConfig } from "../quellen/sources.js";
 import type { Abnehmer } from "../types.js";
 import { LOG_LEVELS, addLog } from "./protokoll.js";
 import { getSetting, setSetting } from "./verbindung.js";

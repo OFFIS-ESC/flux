@@ -15,11 +15,11 @@ import {
   tageZwischen,
   vertragAm,
   vorraete,
-} from "../brennstoff.js";
+} from "../waerme/brennstoff.js";
 import * as db from "../db.js";
-import type { BrennstoffArt } from "../sources.js";
-import { ueberWechsel } from "../zaehler.js";
-import { energiekosten, vergleichNeu, verlauf, waermebilanz } from "../waermebilanz.js";
+import type { BrennstoffArt } from "../quellen/sources.js";
+import { ueberWechsel } from "../strom/zaehler.js";
+import { energiekosten, vergleichNeu, verlauf, waermebilanz } from "../waerme/waermebilanz.js";
 
 export const router = Router();
 const TAG = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;

@@ -19,7 +19,7 @@ import {
 } from "../sauger/sauger.js";
 import { listeGeraete } from "../sauger/dreame.js";
 import { getSources } from "../poller.js";
-import type { SourceConfig } from "../sources.js";
+import type { SourceConfig } from "../quellen/sources.js";
 
 export const router = Router();
 

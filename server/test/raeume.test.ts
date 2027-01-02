@@ -8,9 +8,9 @@ import { after, test } from "node:test";
 import * as A from "../src/gemeinsam/anlage/modell.js";
 
 const db = await import("../src/db.js");
-const C = await import("../src/ccu.js");
+const C = await import("../src/geraete/ccu.js");
 const P = await import("../src/poller.js");
-const R = await import("../src/raeume.js");
+const R = await import("../src/waerme/raeume.js");
 const { anlageLive } = await import("../src/anlage/live.js");
 
 after(() => {
@@ -127,7 +127,7 @@ test("Übernommen: Raum hängt am einzigen Heizkreis, die Anzeige folgt der best
 });
 
 test("Solltemperatur: Der höchste Wert des Tages wird je Raum gemerkt und gilt nur auf Wunsch", async () => {
-  const T = await import("../src/thermostatSoll.js");
+  const T = await import("../src/waerme/thermostatSoll.js");
   const raum: A.Teil = {
     id: "r1",
     art: "raum",

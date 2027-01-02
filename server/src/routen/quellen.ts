@@ -3,23 +3,23 @@
 
 // Schnittstellen für Messquellen, Räume und Schalter.
 
-import { erklaere } from "../fehlertexte.js";
+import { erklaere } from "../betrieb/fehlertexte.js";
 import { istSystem, SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import { Router } from "express";
-import { pollAir } from "../airsensor.js";
+import { pollAir } from "../geraete/airsensor.js";
 import { pollSauger } from "../sauger/sauger.js";
 import * as db from "../db.js";
-import { extractFields, readSource as testSource, zahlenAus } from "../fetcher.js";
-import { getAllHubSubDevices } from "../ccu.js";
-import { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } from "../heishamon.js";
-import { ortVorschlag, uebernimmAlt } from "../zuordnung.js";
-import { httpGetJson } from "../httpClient.js";
-import { getAllHueSubDevices, hatLeuchten, schalteLeuchte } from "../hue.js";
-import { testMqttSource } from "../mqttClient.js";
+import { extractFields, readSource as testSource, zahlenAus } from "../quellen/fetcher.js";
+import { getAllHubSubDevices } from "../geraete/ccu.js";
+import { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } from "../geraete/heishamon.js";
+import { ortVorschlag, uebernimmAlt } from "../quellen/zuordnung.js";
+import { httpGetJson } from "../netzwerk/httpClient.js";
+import { getAllHueSubDevices, hatLeuchten, schalteLeuchte } from "../geraete/hue.js";
+import { testMqttSource } from "../netzwerk/mqttClient.js";
 import { getRooms, getSources, getState, setRooms, setSources } from "../poller.js";
-import { pollPrusa as pollPrusaTest } from "../prusa.js";
-import type { SourceConfig } from "../sources.js";
-import { resolveSwitchChannel, switchSource } from "../switch.js";
+import { pollPrusa as pollPrusaTest } from "../geraete/prusa.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { resolveSwitchChannel, switchSource } from "../quellen/switch.js";
 import { validateGridCoreValues } from "./gemeinsam.js";
 
 export const router = Router();

@@ -6,7 +6,7 @@
 // Bezug und Einspeisung, ein Eintrag je Netzanschluss, und seit Ende 2026 resource und type.
 
 import * as db from "../db.js";
-import type { SourceConfig } from "../sources.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import { erkenne, felderFuer, ROLLE, STROM } from "./geraetearten.js";
 import { zerlege } from "../gemeinsam/systeme/ausdruck.js";
 import type { HaEntitaet } from "../systeme/zugriff.js";

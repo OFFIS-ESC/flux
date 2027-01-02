@@ -9,10 +9,18 @@
 
 import { istSystem, SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import * as db from "../db.js";
-import { evccSetLimitSoc, evccSetMode, getEvccState } from "../evcc.js";
-import { getHeishaRawValue } from "../fetcher.js";
-import { betriebsart, sendHeishaCommands } from "../heishaControl.js";
-import { AC_TEMP_MAX, AC_TEMP_MIN, acSetFan, acSetMode, acSetPower, acSetTemp, getAcState } from "../mitsubishiac.js";
+import { evccSetLimitSoc, evccSetMode, getEvccState } from "../geraete/evcc.js";
+import { getHeishaRawValue } from "../quellen/fetcher.js";
+import { betriebsart, sendHeishaCommands } from "../geraete/heishaControl.js";
+import {
+  AC_TEMP_MAX,
+  AC_TEMP_MIN,
+  acSetFan,
+  acSetMode,
+  acSetPower,
+  acSetTemp,
+  getAcState,
+} from "../geraete/mitsubishiac.js";
 import {
   getCtFadeout,
   getCtNoAcCharge,
@@ -25,16 +33,22 @@ import {
 import { istCtSenke } from "../poller/senken.js";
 import { switchStateCache } from "../poller/regelwerk.js";
 import { sources } from "../poller/zustand.js";
-import { getRuleActive, hatEnde, manualTrigger } from "../rules.js";
-import type { SourceConfig } from "../sources.js";
-import { behoben, stoerung } from "../stoerungen.js";
-import { resolveSwitchChannel, switchSource } from "../switch.js";
+import { getRuleActive, hatEnde, manualTrigger } from "../regeln/rules.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { behoben, stoerung } from "../betrieb/stoerungen.js";
+import { resolveSwitchChannel, switchSource } from "../quellen/switch.js";
 import type { AutomationRule as Rule } from "../types.js";
-import { getValloxState, VALLOX_SPEED_MAX, VALLOX_SPEED_MIN, valloxSetPower, valloxSetSpeed } from "../vallox.js";
-import { istSchedulerAktiv, schalteFahrplan } from "../wpScheduler.js";
-import { istBoostAktiv, startWwBoost, stopWwBoost } from "../wwBoost.js";
+import {
+  getValloxState,
+  VALLOX_SPEED_MAX,
+  VALLOX_SPEED_MIN,
+  valloxSetPower,
+  valloxSetSpeed,
+} from "../geraete/vallox.js";
+import { istSchedulerAktiv, schalteFahrplan } from "../waerme/wpScheduler.js";
+import { istBoostAktiv, startWwBoost, stopWwBoost } from "../waerme/wwBoost.js";
 import { kennung, type Entitaet } from "./geraete.js";
-import { steuerWp } from "../wpGeraet.js";
+import { steuerWp } from "../waerme/wpGeraet.js";
 
 type Antwort = { ok: boolean; error?: string };
 

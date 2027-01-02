@@ -4,17 +4,17 @@
 // Zustand für Oberfläche und Diagnose zusammenstellen.
 
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
-import { erklaere } from "../fehlertexte.js";
+import { erklaere } from "../betrieb/fehlertexte.js";
 import * as db from "../db.js";
-import { getStoerungen } from "../stoerungen.js";
-import type { SourceConfig } from "../sources.js";
+import { getStoerungen } from "../betrieb/stoerungen.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import type { FullState, SourceStatus } from "../types.js";
 import { lastRead, powerOf, sourceStatus } from "./messwerte.js";
-import { brennstoffLive, wwFeld } from "../brennstoff.js";
+import { brennstoffLive, wwFeld } from "../waerme/brennstoff.js";
 import { aktiv, leereAnlage } from "../gemeinsam/anlage/modell.js";
 import { bestaetigt } from "../anlage/stand.js";
-import { alleFelder } from "../zuordnung.js";
-import { mitBild } from "../wpGeraet.js";
+import { alleFelder } from "../quellen/zuordnung.js";
+import { mitBild } from "../waerme/wpGeraet.js";
 import { aktuellerBezugspreis } from "./preise.js";
 import { currentDrosselung, switchStateCache } from "./regelwerk.js";
 import { getSinkStatus } from "./senken.js";

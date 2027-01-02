@@ -8,9 +8,9 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import express from "express";
 
-const { authOeffentlich, authVerwaltung, nutzer, passwortHash, zugriffsschutz } = await import("../src/auth.js");
+const { authOeffentlich, authVerwaltung, nutzer, passwortHash, zugriffsschutz } = await import("../src/nutzer/auth.js");
 const { router } = await import("../src/routen/oberflaeche.js");
-const K = await import("../src/kacheln.js");
+const K = await import("../src/nutzer/kacheln.js");
 const db = await import("../src/db.js");
 
 const app = express();

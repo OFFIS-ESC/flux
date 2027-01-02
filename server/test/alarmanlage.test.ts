@@ -14,8 +14,8 @@ import path from "node:path";
 import { after, test } from "node:test";
 
 const db = await import("../src/db.js");
-const C = await import("../src/ccu.js");
-const E = await import("../src/dataexport.js");
+const C = await import("../src/geraete/ccu.js");
+const E = await import("../src/betrieb/dataexport.js");
 after(() => db.schliesse());
 
 test("Scharf schalten: neue Zentralen bekommen PRESENCE und ABSENCE, offene Fenster verhindern es mit Namen", async (t) => {

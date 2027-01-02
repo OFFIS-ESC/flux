@@ -9,9 +9,9 @@ import type { AddressInfo } from "node:net";
 import { after, beforeEach, mock, test } from "node:test";
 import express from "express";
 
-const S = await import("../src/stoerungen.js");
-const R = await import("../src/rules.js");
-const F = await import("../src/fehler.js");
+const S = await import("../src/betrieb/stoerungen.js");
+const R = await import("../src/regeln/rules.js");
+const F = await import("../src/betrieb/fehler.js");
 const P = await import("../src/poller.js");
 const { pruefeZustand, stummeQuellen } = await import("../src/poller/pruefung.js");
 const { recordSuccess, sourceStatus } = await import("../src/poller/messwerte.js");
@@ -129,8 +129,8 @@ test("Eine überwachte Aufgabe meldet Fehler und Erholung", async () => {
 });
 
 test("RFID-Leser: wird nicht abgefragt, meldet aber Ausfall, Stille und Rückkehr", async () => {
-  const L = await import("../src/accessreader.js");
-  const B = await import("../src/mqttbroker.js");
+  const L = await import("../src/geraete/accessreader.js");
+  const B = await import("../src/netzwerk/mqttbroker.js");
   const leser = { id: "tuer", label: "Tür", role: "accessReader", enabled: true, intervalSec: 5, fields: [] } as any;
   const t0 = Date.now();
   mock.timers.enable({ apis: ["Date"], now: t0 });

@@ -42,8 +42,8 @@ const netz = http.createServer((q, r) => {
 
 await new Promise<void>((ok) => netz.listen(0, "127.0.0.1", ok));
 process.env.FLUX_UPDATE_API = `http://127.0.0.1:${(netz.address() as AddressInfo).port}/api`;
-const E = await import("../src/einspielen.js");
-const U = await import("../src/updates.js");
+const E = await import("../src/betrieb/einspielen.js");
+const U = await import("../src/betrieb/updates.js");
 const db = await import("../src/db.js");
 
 after(() => {
@@ -196,7 +196,7 @@ test("nachts von selbst: nur in der gewählten Stunde, nur signiert, nie eine ge
     assert.equal(await U.pruefeNachts("v800", um(4, 20, ++tag)), "nichts zu tun", "auch nach dem Abhaken");
     version = "v903";
     assert.equal(await U.pruefeNachts("v903", um(4, 20, ++tag)), "nichts zu tun");
-    const a = await import("../src/anomaly.js");
+    const a = await import("../src/auswertung/anomaly.js");
     const alt = a.getAnomalieConfig();
     a.saveAnomalieConfig({
       ...alt,

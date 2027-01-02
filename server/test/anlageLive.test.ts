@@ -13,7 +13,7 @@ const db = await import("../src/db.js");
 const P = await import("../src/poller.js");
 const W = await import("../src/poller/messwerte.js");
 const { anlageLive } = await import("../src/anlage/live.js");
-const { darfNutzer } = await import("../src/rechte.js");
+const { darfNutzer } = await import("../src/nutzer/rechte.js");
 
 after(() => {
   P.setSources([]);

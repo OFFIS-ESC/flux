@@ -15,7 +15,7 @@ import {
   quittiereAnomalie,
   saveAnomalieConfig,
   wendeVorschlagAn,
-} from "../anomaly.js";
+} from "../auswertung/anomaly.js";
 import * as db from "../db.js";
 import {
   applyIncomingFailsafe,
@@ -31,9 +31,9 @@ import {
   setEigenerSki,
   setSidecarHttp,
   simulateEvent,
-} from "../eebus.js";
-import { beschreibungFuerSenke, EXTHEMS_VARIABLE_NAMEN, HEMS_GROESSEN } from "../extHems.js";
-import { validateFormula } from "../formula.js";
+} from "../strom/eebus.js";
+import { beschreibungFuerSenke, EXTHEMS_VARIABLE_NAMEN, HEMS_GROESSEN } from "../strom/extHems.js";
+import { validateFormula } from "../regeln/formula.js";
 import { netzvorgabe, wechselrichterAus } from "../anlage/netz.js";
 import { bestaetigt, teilZu } from "../anlage/stand.js";
 import {
@@ -42,7 +42,7 @@ import {
   getLpcMonitorStatus,
   serializeLpcMonitorConfig,
   setLpcMonitorConfig,
-} from "../lpcMonitor.js";
+} from "../strom/lpcMonitor.js";
 import {
   erkenneInverterAusQuellen,
   getLppControlConfig,
@@ -51,7 +51,7 @@ import {
   serializeLppControlConfig,
   setLppControlConfig,
   testInverterWrite,
-} from "../lppControl.js";
+} from "../strom/lppControl.js";
 import { getSources } from "../poller.js";
 
 export const router = Router();

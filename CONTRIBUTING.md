@@ -17,7 +17,7 @@ npm run dev
 
 Das installiert beim ersten Mal alle Pakete und startet Server und Oberfläche mit einem erfundenen Beispielhaus. Öffne
 die Adresse, die bei „Local“ steht, meist `http://localhost:5173`. Änderungen am Code erscheinen von selbst. Echte Geräte
-werden nicht geschaltet. Das Beispielhaus steht in `server/src/demoHaus.ts`. Ist Port 3000 belegt, nimmt der Server den
+werden nicht geschaltet. Das Beispielhaus steht in `server/src/demo/demoHaus.ts`. Ist Port 3000 belegt, nimmt der Server den
 nächsten freien, eine laufende Installation stört also nicht.
 
 | Befehl im Hauptordner | Wozu |
@@ -118,13 +118,13 @@ lässt vorher `npm test` laufen.
 `npm test` prüft alles, `npm run test:abdeckung` zeigt dazu, welche Stellen dabei nicht durchlaufen werden. Neue Adressen
 unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Jede braucht einen Eintrag in `web/src/HilfeApiPage.tsx`, das prüft
 `test/hilfe.test.ts`. Neue Tabellen und Spalten für Messwerte gehören in
-`server/src/dataexport.ts`, sonst schlägt `test/datensicherung.test.ts` an. Geräte werden in den Tests nachgestellt, nie
+`server/src/betrieb/dataexport.ts`, sonst schlägt `test/datensicherung.test.ts` an. Geräte werden in den Tests nachgestellt, nie
 echte angesprochen. Wer einen Fehler behebt, legt einen Test dazu, der ohne die Korrektur scheitert.
 
 ### Neue Schnittstellen und Berechtigungen
 
 Eine neue Adresse unter `/api/` ist zunächst nur für Verwalter offen. Soll sie auch mit „Ansehen“ oder „Bedienen“
-erreichbar sein, trage sie in `server/src/rechte.ts` ein und prüfe, ob die Antwort Zugangsdaten, Adressen oder
+erreichbar sein, trage sie in `server/src/nutzer/rechte.ts` ein und prüfe, ob die Antwort Zugangsdaten, Adressen oder
 persönliche Angaben enthält. Neue Seiten kommen in `web/src/rechte.tsx`, wenn sie mehr als „Ansehen“ brauchen.
 
 ### Pakete signieren

@@ -12,11 +12,11 @@ import { Aedes } from "aedes";
 import mqtt, { type MqttClient } from "mqtt";
 
 const B = await import("../src/homeassistant/bedienung.js");
-const H = await import("../src/homeassistant.js");
+const H = await import("../src/homeassistant/homeassistant.js");
 const P = await import("../src/poller.js");
-const { readSource } = await import("../src/fetcher.js");
-const { getStoerungen } = await import("../src/stoerungen.js");
-const W = await import("../src/wwBoost.js");
+const { readSource } = await import("../src/quellen/fetcher.js");
+const { getStoerungen } = await import("../src/betrieb/stoerungen.js");
+const W = await import("../src/waerme/wwBoost.js");
 const db = await import("../src/db.js");
 
 const befehle: string[] = [];

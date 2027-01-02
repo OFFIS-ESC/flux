@@ -9,21 +9,21 @@
 // gesendet, ebenso Hue und Homematic, die Home Assistant selbst anbinden kann.
 
 import type { SystemArt } from "../gemeinsam/systeme/ausdruck.js";
-import { getLetzteCo2Intensitaet } from "../co2.js";
-import { einspeiseVerguetungVS } from "../costs.js";
-import { brennstoffLive } from "../brennstoff.js";
+import { getLetzteCo2Intensitaet } from "../strom/co2.js";
+import { einspeiseVerguetungVS } from "../strom/costs.js";
+import { brennstoffLive } from "../waerme/brennstoff.js";
 import * as db from "../db.js";
-import { getEebusState } from "../eebus.js";
+import { getEebusState } from "../strom/eebus.js";
 import { day, live } from "../poller.js";
 import { batteryOutMeter, batteryOutHasReturn, energyMetricOf, lastRead, powerOf } from "../poller/messwerte.js";
 import { stummeQuellen } from "../poller/pruefung.js";
 import { aktuellerBezugspreis, currentSpotPrice } from "../poller/preise.js";
 import { sources } from "../poller/zustand.js";
-import * as pvanlagen from "../pvanlagen.js";
-import type { SourceConfig } from "../sources.js";
-import { getStoerungen } from "../stoerungen.js";
+import * as pvanlagen from "../strom/pvanlagen.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { getStoerungen } from "../betrieb/stoerungen.js";
 import type { ConsumerEntry } from "../types.js";
-import { updateStand } from "../updates.js";
+import { updateStand } from "../betrieb/updates.js";
 import { APP_VERSION } from "../version.js";
 
 export type Bedienart = "switch" | "select" | "number" | "button" | "climate"; // siehe bedienung.ts

@@ -7,9 +7,9 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { beforeEach, mock, test } from "node:test";
 
-const L = await import("../src/lppControl.js");
-const E = await import("../src/eebus.js");
-const M = await import("../src/lpcMonitor.js");
+const L = await import("../src/strom/lppControl.js");
+const E = await import("../src/strom/eebus.js");
+const M = await import("../src/strom/lpcMonitor.js");
 const db = await import("../src/db.js");
 const N = await import("../src/anlage/netz.js");
 const START = new Date(2026, 5, 1, 12).getTime();

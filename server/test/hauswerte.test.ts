@@ -7,10 +7,10 @@ import { after, test } from "node:test";
 import { lesAnlage, type Anlage } from "../src/gemeinsam/anlage/modell.js";
 import { sonnenFenster } from "../src/anlage/sonne.js";
 import * as db from "../src/db.js";
-import { beheizteFlaeche, hauswerte, sonneJetzt, waermeAusHuelle } from "../src/hauswerte.js";
+import { beheizteFlaeche, hauswerte, sonneJetzt, waermeAusHuelle } from "../src/waerme/hauswerte.js";
 import * as P from "../src/poller.js";
-import { raumTemperatur } from "../src/raeume.js";
-import { berechneEmpfehlung } from "../src/steuerempfehlung.js";
+import { raumTemperatur } from "../src/waerme/raeume.js";
+import { berechneEmpfehlung } from "../src/waerme/steuerempfehlung.js";
 
 after(() => {
   P.setSources([]);

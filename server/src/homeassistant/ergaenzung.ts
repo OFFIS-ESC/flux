@@ -10,7 +10,7 @@
 //                  Regeln taugt sie nicht, das verhindert isFreshForControl().
 
 import * as db from "../db.js";
-import type { Metric, SourceConfig } from "../sources.js";
+import type { Metric, SourceConfig } from "../quellen/sources.js";
 import { ausZaehler, bucheEnergie } from "../poller/viertelstunden.js";
 
 type Werte = Partial<Record<Metric, number>>;

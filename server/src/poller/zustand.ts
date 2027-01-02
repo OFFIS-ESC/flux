@@ -5,7 +5,7 @@
 
 import { MIN_INTERVAL_SEC } from "../config.js";
 import * as db from "../db.js";
-import { is42cRole, type SourceConfig } from "../sources.js";
+import { is42cRole, type SourceConfig } from "../quellen/sources.js";
 import type { DayData, LiveData, Settings, Sink } from "../types.js";
 import { currentDrosselung } from "./regelwerk.js";
 import { computeSinks } from "./senken.js";

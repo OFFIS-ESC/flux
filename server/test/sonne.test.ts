@@ -7,8 +7,8 @@ import { after, test } from "node:test";
 import { azimutVon, gWert, liesAufbauten, richtungVon, uWert, type Schicht } from "../src/gemeinsam/anlage/huelle.js";
 import { lesAnlage } from "../src/gemeinsam/anlage/modell.js";
 import { aufFlaeche, sonnenFenster, sonnenstand, sonnenTag } from "../src/anlage/sonne.js";
-import { median, mitThermostaten, trageEin } from "../src/thermostatSoll.js";
-import { hausBilanz } from "../src/verlustwert.js";
+import { median, mitThermostaten, trageEin } from "../src/waerme/thermostatSoll.js";
+import { hausBilanz } from "../src/waerme/verlustwert.js";
 
 after(() => setTimeout(() => process.exit(process.exitCode ?? 0), 300));
 

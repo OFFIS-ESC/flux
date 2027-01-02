@@ -4,12 +4,19 @@
 // Schnittstellen für Zugang, Homematic-Geräte und Kameras.
 
 import { Router } from "express";
-import { getAllReaderStatus } from "../accessreader.js";
-import { getAllHubSubDevices, getHubSnapshot, hubKonfig, loeseSirenAus, schalteHub, setAlarmModus } from "../ccu.js";
+import { getAllReaderStatus } from "../geraete/accessreader.js";
+import {
+  getAllHubSubDevices,
+  getHubSnapshot,
+  hubKonfig,
+  loeseSirenAus,
+  schalteHub,
+  setAlarmModus,
+} from "../geraete/ccu.js";
 import * as db from "../db.js";
-import { hat, rechteVon } from "../rechte.js";
-import { getMqttClientAnzahl, getMqttClients, istBrokerAktiv } from "../mqttbroker.js";
-import { getExternalBrokerStatus } from "../mqttExtClient.js";
+import { hat, rechteVon } from "../nutzer/rechte.js";
+import { getMqttClientAnzahl, getMqttClients, istBrokerAktiv } from "../netzwerk/mqttbroker.js";
+import { getExternalBrokerStatus } from "../netzwerk/mqttExtClient.js";
 import { getSources } from "../poller.js";
 import {
   fetchAllRecordings,
@@ -19,10 +26,10 @@ import {
   getSsSnapshot,
   proxyCameraStream,
   proxyRecording,
-} from "../securityspy.js";
+} from "../geraete/securityspy.js";
 
-import { loeseMerkerAb, schalteUrlaub, speichereUrlaub, urlaubStand } from "../urlaub.js";
-import { hebeSperreAuf, pinSperre } from "../accesscontrol.js";
+import { loeseMerkerAb, schalteUrlaub, speichereUrlaub, urlaubStand } from "../regeln/urlaub.js";
+import { hebeSperreAuf, pinSperre } from "../geraete/accesscontrol.js";
 
 export const router = Router();
 

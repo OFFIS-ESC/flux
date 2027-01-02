@@ -11,7 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { OhneSignatur, pruefeSignatur } from "../src/signatur.js";
 import { SCHLUESSEL } from "../src/signaturSchluessel.js";
-import { entpacke } from "../src/entpacken.js";
+import { entpacke } from "../src/betrieb/entpacken.js";
 // @ts-ignore reines JavaScript, läuft auch ohne installierte Pakete
 import { unterschreibe } from "../../signieren.mjs";
 

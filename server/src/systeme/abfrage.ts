@@ -5,8 +5,8 @@
 // nachfragen. Was die beiden unterscheidet, steht in iobroker.ts und openhab.ts.
 
 import { DEMO } from "../config.js";
-import { erklaere } from "../fehlertexte.js";
-import { behoben, mitTechnik, stoerung } from "../stoerungen.js";
+import { erklaere } from "../betrieb/fehlertexte.js";
+import { behoben, mitTechnik, stoerung } from "../betrieb/stoerungen.js";
 import { SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import {
   domaene,

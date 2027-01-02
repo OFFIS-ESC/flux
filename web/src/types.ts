@@ -306,7 +306,7 @@ export interface SourceStatus {
 }
 
 // Kompletter State, der per SSE an den Browser geht
-// Etwas klappt nicht (server/src/stoerungen.ts)
+// Etwas klappt nicht (server/src/betrieb/stoerungen.ts)
 export interface Stoerung {
   id: string;
   stufe: "fehler" | "warnung";

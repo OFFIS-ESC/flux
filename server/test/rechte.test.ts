@@ -10,9 +10,9 @@ import { after, before, test } from "node:test";
 import express from "express";
 
 const { authOeffentlich, authVerwaltung, darf, haltBedienungFest, nutzer, zugriffsschutz } =
-  await import("../src/auth.js");
+  await import("../src/nutzer/auth.js");
 
-const { darfNutzer, feinpruefung, filtereState, rechteVon } = await import("../src/rechte.js");
+const { darfNutzer, feinpruefung, filtereState, rechteVon } = await import("../src/nutzer/rechte.js");
 const db = await import("../src/db.js");
 
 const app = express();
@@ -174,7 +174,7 @@ test("Ansehen schaltet nichts, Bedienen nur Freigegebenes, Extras gelten einzeln
 });
 
 test("Der Bestand aus v757 geht ohne neue Anmeldung weiter, und zurück auch", async () => {
-  const { passwortHash } = await import("../src/auth.js");
+  const { passwortHash } = await import("../src/nutzer/auth.js");
   const { createHash } = await import("node:crypto");
   db.setSettingRaw("zugriffPasswort", await passwortHash(P));
   const jetzt = new Date().toISOString();

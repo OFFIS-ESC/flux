@@ -7,8 +7,8 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const C = await import("../src/costs.js");
-const S = await import("../src/sharing.js");
+const C = await import("../src/strom/costs.js");
+const S = await import("../src/strom/sharing.js");
 const db = await import("../src/db.js");
 
 const nah = (ist: number, soll: number, was = "") =>

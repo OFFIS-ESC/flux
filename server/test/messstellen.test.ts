@@ -12,7 +12,7 @@ import { netzKonflikt, zuordnungFehlt, ROLLEN, type Quelle } from "../../web/src
 
 const db = await import("../src/db.js");
 const { leiteAb } = await import("../src/anlage/ableiten.js");
-const { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } = await import("../src/heishamon.js");
+const { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } = await import("../src/geraete/heishamon.js");
 const { validateGridCoreValues } = await import("../src/routen/gemeinsam.js");
 after(() => db.schliesse());
 

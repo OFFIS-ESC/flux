@@ -13,7 +13,7 @@ import {
   parseProfileCsv,
   profileToCsv,
   setCustomProfiles,
-} from "../emu.js";
+} from "../strom/emu.js";
 import { isoToday } from "./gemeinsam.js";
 
 export const router = Router();

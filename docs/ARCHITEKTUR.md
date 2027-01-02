@@ -47,12 +47,12 @@ Server und Oberfläche sind getrennte Projekte ohne gemeinsames Paket. Was beide
 
 ## Der Weg eines Messwerts
 
-1. **Quelle.** Der Nutzer legt unter „Quellen“ fest, was gelesen wird (`SourceConfig` in `server/src/sources.ts`). Die Rolle (`role`) sagt, was die Quelle für die Bilanz bedeutet, etwa `grid`, `pv`, `acBattery` oder `consumer`. Jedes Feld hat eine Größe (`metric`, zum Beispiel `power`) und bei Bedarf eine Bedeutung (`zweck`, zum Beispiel `vorlauf`).
-2. **Lesen.** `server/src/poller/takt.ts` ruft für jede Quelle in ihrem eigenen Abstand `readSource()` in `server/src/fetcher.ts` auf. Heraus kommen `values` für die Bilanz und `display` für Anzeige und Auswertung. Geräte mit eigenem Protokoll haben je eine Datei, etwa `server/src/hue.ts`.
+1. **Quelle.** Der Nutzer legt unter „Quellen“ fest, was gelesen wird (`SourceConfig` in `server/src/quellen/sources.ts`). Die Rolle (`role`) sagt, was die Quelle für die Bilanz bedeutet, etwa `grid`, `pv`, `acBattery` oder `consumer`. Jedes Feld hat eine Größe (`metric`, zum Beispiel `power`) und bei Bedarf eine Bedeutung (`zweck`, zum Beispiel `vorlauf`).
+2. **Lesen.** `server/src/poller/takt.ts` ruft für jede Quelle in ihrem eigenen Abstand `readSource()` in `server/src/quellen/fetcher.ts` auf. Heraus kommen `values` für die Bilanz und `display` für Anzeige und Auswertung. Geräte mit eigenem Protokoll haben je eine Datei, etwa `server/src/geraete/hue.ts`.
 3. **Merken.** `server/src/poller/messwerte.ts` hält den letzten Stand und weiß, wie alt er ist.
 4. **Rechnen.** `recomputeDay()` in `server/src/poller/tageswerte.ts` bildet nach jedem Lesen die Leistungen des Hauses, Tageswerte aus Zählerständen und die Aufteilung auf PV, Speicher und Netz.
 5. **Speichern.** Am Ende jeder Viertelstunde schreibt `server/src/poller/viertelstunden.ts` die Energie in die Datenbank. Sie ist die Grundlage fast aller Auswertungen. Um Mitternacht kommt der Tageswert dazu.
-6. **Handeln.** Danach werden Ausgabewerte (`server/src/poller/senken.ts`) und Regeln (`server/src/poller/regelwerk.ts`, `server/src/rules.ts`) neu ausgewertet.
+6. **Handeln.** Danach werden Ausgabewerte (`server/src/poller/senken.ts`) und Regeln (`server/src/poller/regelwerk.ts`, `server/src/regeln/rules.ts`) neu ausgewertet.
 7. **Zeigen.** `broadcast()` schickt den ganzen Zustand (`FullState` in `server/src/types.ts`) über `/api/stream` an alle offenen Oberflächen. Auswertungen holen sich die Seiten einzeln über `/api`.
 
 Wetter, Spritpreise, Fahrzeugdaten und CO₂-Werte laufen nicht über den Takt, sie haben eigene Abrufe in `server/src/start.ts`.
@@ -62,24 +62,24 @@ Wetter, Spritpreise, Fahrzeugdaten und CO₂-Werte laufen nicht über den Takt, 
 | Takt | Aufgabe | Ort |
 |---|---|---|
 | je Quelle, ab Werk alle paar Sekunden | Quelle lesen, Bilanz, Ausgabewerte, Regeln | `server/src/poller/takt.ts` |
-| 2 s | Kartenleser an fremden MQTT-Brokern | `server/src/accessreader.ts` |
-| 5 s | Drosselung nach § 9, im eingestellten Abstand | `server/src/lppControl.ts` |
-| 10 s | Vorgaben der Steuerbox, Überwachung nach § 14a | `server/src/eebus.ts`, `server/src/lpcMonitor.ts` |
+| 2 s | Kartenleser an fremden MQTT-Brokern | `server/src/geraete/accessreader.ts` |
+| 5 s | Drosselung nach § 9, im eingestellten Abstand | `server/src/strom/lppControl.ts` |
+| 10 s | Vorgaben der Steuerbox, Überwachung nach § 14a | `server/src/strom/eebus.ts`, `server/src/strom/lpcMonitor.ts` |
 | 30 s | Störungen prüfen, Urlaubsmodus, Spritpreise und Fahrzeuge nach Fälligkeit | `server/src/poller/pruefung.ts`, `server/src/start.ts` |
-| 60 s | Anomalien, Wochenplan der Wärmepumpe, Nachrichten zu Störungen, nächtliches Update | `server/src/anomaly.ts`, `server/src/wpScheduler.ts` |
+| 60 s | Anomalien, Wochenplan der Wärmepumpe, Nachrichten zu Störungen, nächtliches Update | `server/src/auswertung/anomaly.ts`, `server/src/waerme/wpScheduler.ts` |
 | 5 min | CO₂-Bilanz der abgeschlossenen Viertelstunden | `server/src/start.ts` |
-| 10 min | Solltemperaturen der Räume für die Heizlast | `server/src/thermostatSoll.ts` |
+| 10 min | Solltemperaturen der Räume für die Heizlast | `server/src/waerme/thermostatSoll.ts` |
 | 15 min | Vorhersagen für den Fahrplan | `server/src/routen/prognosedaten.ts` |
 | 20 min | Fahrplan für morgen, abends und nur wenn eingeschaltet | `server/src/start.ts` |
-| 1 h | Börsenpreise, Wetter, CO₂-Intensität | `server/src/spotprices.ts`, `server/src/start.ts` |
-| 1 Tag | Suche nach Updates | `server/src/updates.ts` |
+| 1 h | Börsenpreise, Wetter, CO₂-Intensität | `server/src/strom/spotprices.ts`, `server/src/start.ts` |
+| 1 Tag | Suche nach Updates | `server/src/betrieb/updates.ts` |
 
-Aufgaben im Hintergrund stecken in `ueberwacht()` (`server/src/stoerungen.ts`). Scheitern sie, erscheint eine Störung mit Folge und Rat, statt dass der Fehler still im Protokoll landet.
+Aufgaben im Hintergrund stecken in `ueberwacht()` (`server/src/betrieb/stoerungen.ts`). Scheitern sie, erscheint eine Störung mit Folge und Rat, statt dass der Fehler still im Protokoll landet.
 
 ## Grundregeln
 
 ### Bedeutung wird zugeordnet, nie erraten
-Was ein Messwert bedeutet, steht ausdrücklich im Feld `zweck` oder `metric`, wozu ein Gerät gehört, im Anlagenmodell. Auswertungen fragen über `server/src/zuordnung.ts` danach. Der Name eines Felds, einer Quelle oder eines Raums darf höchstens einen **Vorschlag** begründen, den der Nutzer sieht und bestätigt.
+Was ein Messwert bedeutet, steht ausdrücklich im Feld `zweck` oder `metric`, wozu ein Gerät gehört, im Anlagenmodell. Auswertungen fragen über `server/src/quellen/zuordnung.ts` danach. Der Name eines Felds, einer Quelle oder eines Raums darf höchstens einen **Vorschlag** begründen, den der Nutzer sieht und bestätigt.
 
 ### Unbekannt bleibt unbekannt
 Fehlt ein Wert, steht dort `null` und in der Oberfläche „–“ oder ein Hinweis. Eine 0 wäre eine Behauptung. Annahmen, etwa zur Heizlast, sind als solche sichtbar.
@@ -98,7 +98,7 @@ Gespeichert wird in Ortszeit. **Eine Viertelstunde trägt den Zeitpunkt ihres En
 Für die Anzeige darf ein Wert kurz alt sein (`isStale()`). Zum Regeln gilt das strengere `isFreshForControl()`. Fällt der Netzzähler aus, regeln Speicher und Drosselung nicht auf einem eingefrorenen Wert weiter.
 
 ### Preise und Tarife gelten ab einem Tag
-Tarife, Netzentgelte und Verträge liegen als Folge von Zeiträumen vor (`server/src/periods.ts`). Kosten eines Tages rechnen immer mit `effectiveSettings(datum)`, nie mit dem heutigen Tarif.
+Tarife, Netzentgelte und Verträge liegen als Folge von Zeiträumen vor (`server/src/strom/periods.ts`). Kosten eines Tages rechnen immer mit `effectiveSettings(datum)`, nie mit dem heutigen Tarif.
 
 ## Das Anlagenmodell
 
@@ -125,9 +125,9 @@ Die Heizlast ist eine Schätzung zum Verstehen, kein Nachweis nach DIN EN 12831.
 
 ## Regeln, Senken und Netzsteuerung
 
-- **Regeln** (`server/src/rules.ts`) haben eine Bedingung für den Beginn und eine für das Ende. Welche Regeln laufen und welche schon ausgelöst haben, übersteht einen Neustart. Geforderte Mindestdauern beginnen danach von vorn. Direkt nach dem Start warten sie, bis jede Quelle einmal geantwortet hat.
-- **Senken** (`server/src/poller/senken.ts`) geben Werte an Geräte weiter, zum Beispiel als nachgebildeter Stromzähler, an dem ein Speicher sich ausrichtet. Hängen mehrere Speicher daran, verteilt `server/src/ctBalancer.ts` die Leistung.
-- **Netzsteuerung:** Vorgaben der Steuerbox kommen über `server/src/eebus.ts`. Den Bezug nach § 14a EnWG überwacht FLUX nur, die Einspeisung nach § 9 EEG drosselt `server/src/lppControl.ts`. Reißt die Verbindung zur Steuerbox ab, meldet FLUX das, regelt deshalb aber nicht ab.
+- **Regeln** (`server/src/regeln/rules.ts`) haben eine Bedingung für den Beginn und eine für das Ende. Welche Regeln laufen und welche schon ausgelöst haben, übersteht einen Neustart. Geforderte Mindestdauern beginnen danach von vorn. Direkt nach dem Start warten sie, bis jede Quelle einmal geantwortet hat.
+- **Senken** (`server/src/poller/senken.ts`) geben Werte an Geräte weiter, zum Beispiel als nachgebildeter Stromzähler, an dem ein Speicher sich ausrichtet. Hängen mehrere Speicher daran, verteilt `server/src/strom/ctBalancer.ts` die Leistung.
+- **Netzsteuerung:** Vorgaben der Steuerbox kommen über `server/src/strom/eebus.ts`. Den Bezug nach § 14a EnWG überwacht FLUX nur, die Einspeisung nach § 9 EEG drosselt `server/src/strom/lppControl.ts`. Reißt die Verbindung zur Steuerbox ab, meldet FLUX das, regelt deshalb aber nicht ab.
 
 ## Oberfläche
 
@@ -139,7 +139,7 @@ Die Heizlast ist eine Schätzung zum Verstehen, kein Nachweis nach DIN EN 12831.
 
 ## Sicherheit
 
-- Anmeldung, Sitzungen und Schlüssel regelt `server/src/auth.ts`, die Rechte der Stufen „Ansehen“, „Bedienen“ und „Verwalten“ `server/src/rechte.ts`. Die Liste ist positiv: Was nicht darin steht, dürfen nur Verwalter. `web/src/rechte.tsx` blendet nur aus, entschieden wird im Server.
+- Anmeldung, Sitzungen und Schlüssel regelt `server/src/nutzer/auth.ts`, die Rechte der Stufen „Ansehen“, „Bedienen“ und „Verwalten“ `server/src/nutzer/rechte.ts`. Die Liste ist positiv: Was nicht darin steht, dürfen nur Verwalter. `web/src/rechte.tsx` blendet nur aus, entschieden wird im Server.
 - Zugangsdaten verlassen den Server nur an Verwalter. Alle Daten bleiben auf dem eigenen Rechner. Welche Dienste FLUX im Internet abruft, steht im Handbuch.
 - Updates werden nur eingespielt, wenn ihre Unterschrift stimmt (`server/src/signatur.ts`). Scheitert der Start der neuen Version, stellt der Starter die alte samt Daten wieder her.
 - Home Assistant, ioBroker und openHAB liefern ihre Werte über `server/src/systeme/zugriff.ts` in einer gemeinsamen Form. Vorschläge, Hausgeräte und Schalten bauen darauf auf und kennen das System nicht. Eine weitere Zentrale braucht nur eine Klasse wie `server/src/systeme/openhab.ts`.
@@ -147,4 +147,4 @@ Die Heizlast ist eine Schätzung zum Verstehen, kein Nachweis nach DIN EN 12831.
 
 ## Demo und Tests
 
-Mit `FLUX_DEMO=1` läuft ein erfundenes Beispielhaus (`server/src/demoHaus.ts`) in einer eigenen Datenbank. Verbindungen nach außen sind dabei gesperrt. Die Tests in `server/test` legen je Datei eine leere Datenbank an und stellen Geräte nach. Echte Geräte spricht kein Test an.
+Mit `FLUX_DEMO=1` läuft ein erfundenes Beispielhaus (`server/src/demo/demoHaus.ts`) in einer eigenen Datenbank. Verbindungen nach außen sind dabei gesperrt. Die Tests in `server/test` legen je Datei eine leere Datenbank an und stellen Geräte nach. Echte Geräte spricht kein Test an.

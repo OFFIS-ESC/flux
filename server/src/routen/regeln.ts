@@ -4,8 +4,8 @@
 // Schnittstellen für Regeln, Benachrichtigungen und externe Auslöser.
 
 import { Router, type Request, type Response } from "express";
-import { loeseAus, tokenGesetzt } from "../ausloeser.js";
-import { nutzer, schutzAktiv, type Nutzer } from "../auth.js";
+import { loeseAus, tokenGesetzt } from "../regeln/ausloeser.js";
+import { nutzer, schutzAktiv, type Nutzer } from "../nutzer/auth.js";
 import * as db from "../db.js";
 import {
   auswahl,
@@ -18,9 +18,9 @@ import {
   speichereKanaele,
   speicherePerson,
   waehle,
-} from "../nachrichten.js";
-import { rechteVon } from "../rechte.js";
-import { sendNtfyTest, sendNtfyTestChannel } from "../notify.js";
+} from "../nutzer/nachrichten.js";
+import { rechteVon } from "../nutzer/rechte.js";
+import { sendNtfyTest, sendNtfyTestChannel } from "../nutzer/notify.js";
 import {
   getActionStatus,
   getConditionStatus,
@@ -28,7 +28,7 @@ import {
   getRuleActiveSince,
   manualTrigger,
   PUSH_VARIABLES,
-} from "../rules.js";
+} from "../regeln/rules.js";
 
 export const router = Router();
 

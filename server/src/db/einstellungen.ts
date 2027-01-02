@@ -11,7 +11,7 @@ import {
   pickPeriode,
   stromtarifFromSettings,
   wasserFromSettings,
-} from "../periods.js";
+} from "../strom/periods.js";
 import type {
   BrennstoffPeriode,
   Modul1Periode,

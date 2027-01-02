@@ -293,7 +293,7 @@ export function datenbank(): string {
 - **Einheiten:** Energie in kWh, Leistung in W, Wasser in Litern, Zählerstände von Wasser in m³, Geld in Euro, Börsenpreise in ct/kWh.
 - **Kennungen:** \`source\`, \`source_id\` und \`consumer\` sind die Kennung der Quelle, nie ihr Name.
 - **Ändern:** Neue Spalten per \`ALTER TABLE\` nachrüsten, wie es \`verbindung.ts\` vormacht. Vorhandene Spalten behalten Namen und Bedeutung, denn nach einem gescheiterten Update läuft wieder die alte Version mit derselben Datei.
-- **Sicherung:** Tabellen mit Messwerten gehören in \`server/src/dataexport.ts\`.
+- **Sicherung:** Tabellen mit Messwerten gehören in \`server/src/betrieb/dataexport.ts\`.
 ` +
     TABELLEN.map(
       ([g, t]) =>

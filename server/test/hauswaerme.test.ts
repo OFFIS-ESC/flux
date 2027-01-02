@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 import { after, beforeEach, test } from "node:test";
 
 const db = await import("../src/db.js");
-const B = await import("../src/brennstoff.js");
-const H = await import("../src/hauswaerme.js");
+const B = await import("../src/waerme/brennstoff.js");
+const H = await import("../src/waerme/hauswaerme.js");
 const P = await import("../src/poller.js");
 
 after(() => {

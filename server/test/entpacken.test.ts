@@ -8,8 +8,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { crc32, deflateRawSync } from "node:zlib";
-import { entpacke } from "../src/entpacken.js";
-import { darf } from "../src/auth.js";
+import { entpacke } from "../src/betrieb/entpacken.js";
+import { darf } from "../src/nutzer/auth.js";
 
 function zip(
   eintraege: Array<{ name: string; inhalt: string; rechte?: number; gross?: number; crc?: number }>,

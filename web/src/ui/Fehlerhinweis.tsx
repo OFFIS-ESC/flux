@@ -6,7 +6,7 @@
 import type { ReactNode } from "react";
 import { Hinweisbox } from "./Bausteine";
 
-// Wie der Server einen Fehler erklärt (server/src/fehlertexte.ts).
+// Wie der Server einen Fehler erklärt (server/src/betrieb/fehlertexte.ts).
 export interface Erklaerung {
   text: string;
   tun?: string;

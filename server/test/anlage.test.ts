@@ -12,8 +12,8 @@ const db = await import("../src/db.js");
 const P = await import("../src/poller.js");
 const { leiteAb } = await import("../src/anlage/ableiten.js");
 const S = await import("../src/anlage/speicher.js");
-const IE = (await import("../src/importexport.js")) as any;
-const { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } = await import("../src/heishamon.js");
+const IE = (await import("../src/betrieb/importexport.js")) as any;
+const { HEISHA_DEFAULT_NAMES, heishaFieldsFromNames } = await import("../src/geraete/heishamon.js");
 after(() => db.schliesse());
 
 // Kurzschreibweise: ["id", "art", werte, ["ziel", "ziel>anschluss"], { weitere Angaben }]
@@ -729,7 +729,7 @@ test("Räume vor den Geräten: Der erste Heizkreis übernimmt sie, die Liste fol
 });
 
 test("PV-Anlagen: Modulstränge gelten für die Prognose, die Kennung bleibt, stillgelegt oder entfernt zählt nicht mit", async () => {
-  const V = await import("../src/pvanlagen.js");
+  const V = await import("../src/strom/pvanlagen.js");
   const strang = { id: "s1", nr: 1, moduleCount: 10, moduleWp: 400, azimuth: 0, tilt: 30 };
   const pv = () => V.loadPvAnlagen();
   const t = (l: M.Anlage) => l.teile.find((x) => x.id === "dach")!;

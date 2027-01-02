@@ -3,15 +3,15 @@
 
 // Wetter-, PV- und CO₂-Prognose für den Fahrplan bereithalten und daraus lernen.
 
-import { waermeAusHuelle } from "../hauswerte.js";
-import { holeCo2Prognose } from "../co2.js";
-import { bezugspreisVS, preisAm } from "../costs.js";
+import { waermeAusHuelle } from "../waerme/hauswerte.js";
+import { holeCo2Prognose } from "../strom/co2.js";
+import { bezugspreisVS, preisAm } from "../strom/costs.js";
 import * as db from "../db.js";
 import { getSources } from "../poller.js";
-import * as pvanlagen from "../pvanlagen.js";
-import { getSteuerParams } from "../steuerempfehlung.js";
-import { steuerWp } from "../wpGeraet.js";
-import { wpAuswahl, wpKpiJeTag } from "../wpkpi.js";
+import * as pvanlagen from "../strom/pvanlagen.js";
+import { getSteuerParams } from "../waerme/steuerempfehlung.js";
+import { steuerWp } from "../waerme/wpGeraet.js";
+import { wpAuswahl, wpKpiJeTag } from "../waerme/wpkpi.js";
 import { holeWetterKonfiguriert } from "./photovoltaik.js";
 
 // --- Steuerungsempfehlung (optimales Laufzeitfenster aus Temp + PV-Prognose) ---

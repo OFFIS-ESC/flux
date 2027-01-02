@@ -9,10 +9,10 @@ import { after, test } from "node:test";
 import express from "express";
 
 const db = await import("../src/db.js");
-const { authOeffentlich, authVerwaltung, nutzer, zugriffsschutz } = await import("../src/auth.js");
+const { authOeffentlich, authVerwaltung, nutzer, zugriffsschutz } = await import("../src/nutzer/auth.js");
 const { router } = await import("../src/routen/regeln.js");
-const N = await import("../src/nachrichten.js");
-const { sendNtfy } = await import("../src/notify.js");
+const N = await import("../src/nutzer/nachrichten.js");
+const { sendNtfy } = await import("../src/nutzer/notify.js");
 const app = express();
 app.use(authOeffentlich(), zugriffsschutz, express.json(), authVerwaltung(), router);
 const srv = app.listen(0, "127.0.0.1");

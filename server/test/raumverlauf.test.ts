@@ -8,8 +8,8 @@ import { after, test } from "node:test";
 
 const db = await import("../src/db.js");
 const P = await import("../src/poller.js");
-const C = await import("../src/ccu.js");
-const { kalteTage, tagesmittel } = await import("../src/raumverlauf.js");
+const C = await import("../src/geraete/ccu.js");
+const { kalteTage, tagesmittel } = await import("../src/waerme/raumverlauf.js");
 const { lesAnlage } = await import("../src/gemeinsam/anlage/modell.js");
 
 after(() => {

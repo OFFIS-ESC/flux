@@ -8,8 +8,8 @@ import { createServer, type AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import mqtt, { type MqttClient } from "mqtt";
 
-const B = await import("../src/mqttbroker.js");
-const A = await import("../src/ausloeser.js");
+const B = await import("../src/netzwerk/mqttbroker.js");
+const A = await import("../src/regeln/ausloeser.js");
 const db = await import("../src/db.js");
 const ruhe = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 

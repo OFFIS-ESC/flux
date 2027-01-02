@@ -7,8 +7,8 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as db from "../src/db.js";
-import { DEMO_RAEUME, SaugerCloud } from "../src/demoSauger.js";
-import { ValetudoRobo } from "../src/demoValetudo.js";
+import { DEMO_RAEUME, SaugerCloud } from "../src/demo/demoSauger.js";
+import { ValetudoRobo } from "../src/demo/demoValetudo.js";
 import { aendereConfig } from "../src/sauger/auftraege.js";
 import { proben, suche, vorschlag } from "../src/gemeinsam/sauger/lage.js";
 import {

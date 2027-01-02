@@ -4,9 +4,9 @@
 // Saugroboter abfragen und steuern: Zustand, Karte, Start einer Reinigung, Warteschlange, Wochenplan und Aufzeichnung
 // der Fahrten.
 import * as db from "../db.js";
-import { sendNtfy } from "../notify.js";
-import type { SourceConfig } from "../sources.js";
-import { urlaubMelder } from "../urlaubMelder.js";
+import { sendNtfy } from "../nutzer/notify.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { urlaubMelder } from "../regeln/urlaubMelder.js";
 import { aendereConfig, faellig, hausRaeume, iso, ladeConfig, type Auswahl, type Zuordnung } from "./auftraege.js";
 import { NichtErreichbar, TEILE, type Antrieb, type Befehl, type Koennen, type Lesung } from "./antrieb.js";
 import { Dreame, dreameSchluessel } from "./dreame.js";

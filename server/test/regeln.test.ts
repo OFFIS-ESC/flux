@@ -9,7 +9,7 @@ import type { AddressInfo } from "node:net";
 import { after, beforeEach, mock, test } from "node:test";
 import type { AutomationRule, RuleCondition } from "../src/types.js";
 
-const R = await import("../src/rules.js");
+const R = await import("../src/regeln/rules.js");
 const db = await import("../src/db.js");
 
 // Nachgebildete Steckdose (Shelly) mit einstellbarer Antwortzeit

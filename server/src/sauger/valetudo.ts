@@ -7,8 +7,8 @@
 //
 // Valetudo zählt auf der Karte in Zentimetern, x nach rechts und y nach unten. FLUX rechnet in Millimetern mit y nach
 // oben. Der Nullpunkt liegt hier in der Mitte der Karte.
-import { erklaere } from "../fehlertexte.js";
-import type { SourceConfig } from "../sources.js";
+import { erklaere } from "../betrieb/fehlertexte.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import {
   NichtErreichbar,
   type Antrieb,

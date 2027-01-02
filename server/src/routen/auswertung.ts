@@ -4,10 +4,10 @@
 // Schnittstellen für Verlauf, Viertelstunden, CO₂-Bilanz, Rückblick und Wasser.
 
 import { Router } from "express";
-import { getLetzteCo2Intensitaet, holeCo2Historie } from "../co2.js";
-import { computeTagesKosten } from "../costs.js";
+import { getLetzteCo2Intensitaet, holeCo2Historie } from "../strom/co2.js";
+import { computeTagesKosten } from "../strom/costs.js";
 import * as db from "../db.js";
-import { ladevorgaenge } from "../ladevorgaenge.js";
+import { ladevorgaenge } from "../mobilitaet/ladevorgaenge.js";
 import {
   computeCurrentViertelstunde,
   currentDayHistory,
@@ -21,9 +21,9 @@ import {
   resetHistory,
   saveEnergySettings,
 } from "../poller.js";
-import { berechneRueckblick } from "../rueckblick.js";
-import { aggregateWpKpi } from "../wpkpi.js";
-import { computeWwKpi } from "../wwkpi.js";
+import { berechneRueckblick } from "../auswertung/rueckblick.js";
+import { aggregateWpKpi } from "../waerme/wpkpi.js";
+import { computeWwKpi } from "../waerme/wwkpi.js";
 import { isoToday } from "./gemeinsam.js";
 
 export const router = Router();

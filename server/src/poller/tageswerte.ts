@@ -3,16 +3,16 @@
 
 // Messwerte zu Leistungen und Tageswerten zusammenrechnen, Tageswechsel.
 
-import { computeTagesKosten } from "../costs.js";
+import { computeTagesKosten } from "../strom/costs.js";
 import * as db from "../db.js";
-import { zahlMit } from "../zuordnung.js";
+import { zahlMit } from "../quellen/zuordnung.js";
 import { istGrenztag } from "../db/importe.js";
-import { log } from "../logger.js";
-import * as pvanlagen from "../pvanlagen.js";
-import { is42cRole } from "../sources.js";
+import { log } from "../betrieb/logger.js";
+import * as pvanlagen from "../strom/pvanlagen.js";
+import { is42cRole } from "../quellen/sources.js";
 import type { ConsumerEntry, HistoryEntry } from "../types.js";
-import { persistWpKpiForDay } from "../wpkpi.js";
-import { speicher } from "../warmwasser.js";
+import { persistWpKpiForDay } from "../waerme/wpkpi.js";
+import { speicher } from "../waerme/warmwasser.js";
 import { batteryOutHasReturn, batteryOutMeter, energyMetricOf, lastRead, powerOf, sourceStatus } from "./messwerte.js";
 import { ladungAusSonne, sonnenanteilLadung } from "./ladung.js";
 import { evaluateAutomationRules } from "./regelwerk.js";
@@ -32,7 +32,7 @@ import {
   vsReanchored,
 } from "./viertelstunden.js";
 import { verarbeiteWasserstand } from "./wasser.js";
-import { fortlaufend } from "../zaehler.js";
+import { fortlaufend } from "../strom/zaehler.js";
 import { day, live, now, settings, sourceEnabled, sources } from "./zustand.js";
 
 // Anker-Key für die Tagesdifferenz einer Quelle (energyTotal-Metrik).

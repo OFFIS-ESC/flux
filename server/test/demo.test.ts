@@ -13,11 +13,11 @@ import { after, test } from "node:test";
 
 const echt = mkdtempSync(path.join(tmpdir(), "flux-echt-"));
 Object.assign(process.env, { TZ: "Europe/Berlin", FLUX_DEMO: "1", FLUX_DATEN: echt, FLUX_PORT: "3987" });
-const { Haus, boersenpreis, strahlung } = await import("../src/demoHaus.js");
+const { Haus, boersenpreis, strahlung } = await import("../src/demo/demoHaus.js");
 const { DATEN } = await import("../src/config.js");
 await import("../src/demo.js");
 const db = await import("../src/db.js");
-const { zahlenAus } = await import("../src/fetcher.js");
+const { zahlenAus } = await import("../src/quellen/fetcher.js");
 after(() => db.schliesse());
 
 test("Beispielhaus: Energiebilanz geht über ein Jahr auf", () => {

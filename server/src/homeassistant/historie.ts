@@ -9,10 +9,10 @@
 
 import * as db from "../db.js";
 import { ersterWert, ineinem, loescheTage, loescheWerte, vergissWpTage, type ImportArt } from "../db/importe.js";
-import { log } from "../logger.js";
-import { BRENNSTOFFE } from "../brennstoff.js";
+import { log } from "../betrieb/logger.js";
+import { BRENNSTOFFE } from "../waerme/brennstoff.js";
 import { slotEndIso } from "../poller/viertelstunden.js";
-import type { SourceConfig } from "../sources.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import { zerlege } from "../gemeinsam/systeme/ausdruck.js";
 import { frageHa } from "./eingang.js";
 

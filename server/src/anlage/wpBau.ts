@@ -6,7 +6,7 @@
 // web/src/wpBau.ts.
 
 import { teil, type Anlage, type Teil } from "../gemeinsam/anlage/modell.js";
-import type { SourceConfig } from "../sources.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import { teilZu } from "./stand.js";
 
 export type Lage = "oben" | "mitte" | "unten" | "ganz";

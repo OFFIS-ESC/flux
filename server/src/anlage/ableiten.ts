@@ -6,9 +6,9 @@
 // Abgeleitet wird nur aus Rollen, Gerätetypen und Einstellungen, nie aus Namen. Was daraus nicht hervorgeht (Bauform,
 // Wärmetauscher, Übergabe im Raum), bleibt offen. Der Entwurf ist ein Vorschlag, gültig wird er erst durch den Nutzer.
 
-import type { PvAnlage } from "../pvanlagen.js";
-import type { SourceConfig } from "../sources.js";
-import { wwArt } from "../warmwasser.js";
+import type { PvAnlage } from "../strom/pvanlagen.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { wwArt } from "../waerme/warmwasser.js";
 import {
   ARTEN,
   geruest,

@@ -8,7 +8,7 @@ import { createCipheriv, createHash } from "node:crypto";
 import { test } from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
 import * as db from "../src/db.js";
-import { DEMO_RAEUME, SaugerCloud, packe } from "../src/demoSauger.js";
+import { DEMO_RAEUME, SaugerCloud, packe } from "../src/demo/demoSauger.js";
 import { aendereConfig, faellig, ladeConfig, naechster, type Termin } from "../src/sauger/auftraege.js";
 import { liesKarte, liesLauf, packeAus, umrisse } from "../src/sauger/karte.js";
 import { proben, stelle, suche, vorschlag, zumPlan, zumRoboter } from "../src/gemeinsam/sauger/lage.js";
@@ -337,7 +337,7 @@ test("Falsches Passwort: klare Meldung, danach ruht der Zugang", async () => {
 });
 
 test("Regel startet einen Auftrag, zum Beispiel nach einem Taster", async () => {
-  const { manualTrigger } = await import("../src/rules.js");
+  const { manualTrigger } = await import("../src/regeln/rules.js");
   aendereConfig({
     auftraege: [{ id: "bad", name: "Bad", raeume: ["r_bad"], art: "wischen", saug: 1, wasser: 2, mal: 1 }],
   });

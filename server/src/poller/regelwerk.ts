@@ -3,16 +3,16 @@
 
 // Automatisierungsregeln mit aktuellen Werten versorgen, Drosselungen erkennen.
 
-import { computeTagesKosten, einspeiseVerguetungVS } from "../costs.js";
+import { computeTagesKosten, einspeiseVerguetungVS } from "../strom/costs.js";
 import * as db from "../db.js";
-import { behoben, stoerung } from "../stoerungen.js";
-import * as fuelModule from "../fuel.js";
-import { log } from "../logger.js";
-import { zahlMit } from "../zuordnung.js";
-import * as pleosModule from "../pleos.js";
-import { evaluateRules, type RuleMetrics } from "../rules.js";
+import { behoben, stoerung } from "../betrieb/stoerungen.js";
+import * as fuelModule from "../geraete/fuel.js";
+import { log } from "../betrieb/logger.js";
+import { zahlMit } from "../quellen/zuordnung.js";
+import * as pleosModule from "../geraete/pleos.js";
+import { evaluateRules, type RuleMetrics } from "../regeln/rules.js";
 import { FLUX_START_MS, lastRead, powerOf, sourceStatus } from "./messwerte.js";
-import { preisvergleich } from "../waermebilanz.js";
+import { preisvergleich } from "../waerme/waermebilanz.js";
 import {
   aktuellerBezugspreis,
   currentBezugspreisBruttoCt,

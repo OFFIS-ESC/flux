@@ -4,15 +4,15 @@
 // Ausgabewerte für andere Geräte berechnen und die Regelung der Speicher ansteuern.
 
 import * as db from "../db.js";
-import { type ExtHemsInputs, extHemsStatus, publishExtHems } from "../extHems.js";
-import { INTERNER_BROKER } from "../mqttIntern.js";
-import { evalFormula, validateFormula } from "../formula.js";
-import { log } from "../logger.js";
-import { parseMarstekTarget } from "../marstek.js";
-import { publisherKey, reconcilePublishers } from "../mqttClient.js";
-import { is42cRole } from "../sources.js";
+import { type ExtHemsInputs, extHemsStatus, publishExtHems } from "../strom/extHems.js";
+import { INTERNER_BROKER } from "../netzwerk/mqttIntern.js";
+import { evalFormula, validateFormula } from "../regeln/formula.js";
+import { log } from "../betrieb/logger.js";
+import { parseMarstekTarget } from "../geraete/marstek.js";
+import { publisherKey, reconcilePublishers } from "../netzwerk/mqttClient.js";
+import { is42cRole } from "../quellen/sources.js";
 import type { Sink, SinkStatus } from "../types.js";
-import { aktuelleSpeicherWaerme } from "../wwkpi.js";
+import { aktuelleSpeicherWaerme } from "../waerme/wwkpi.js";
 import { ensureStatus, isFreshForControl, lastRead, powerOf, sourceStatus } from "./messwerte.js";
 import { live, setSinks, sinks, sourceById, sourceEnabled, sources } from "./zustand.js";
 

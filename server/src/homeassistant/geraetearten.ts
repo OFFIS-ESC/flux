@@ -8,11 +8,11 @@
 // Anlegen und kann sie ändern. Ausgewertet wird danach nur noch `zweck`, nie der Name. Dieselben
 // Plätze kennt der Quellen-Editor (web/src/haPlaetze.ts), test/homeassistantGeraete.test.ts prüft das.
 
-import type { EvccState } from "../evcc.js";
-import type { PleosData } from "../pleos.js";
-import type { SourceReadResult } from "../fetcher.js";
-import type { Metric, SourceConfig, SourceField, Zweck } from "../sources.js";
-import { mitZweck } from "../zuordnung.js";
+import type { EvccState } from "../geraete/evcc.js";
+import type { PleosData } from "../geraete/pleos.js";
+import type { SourceReadResult } from "../quellen/fetcher.js";
+import type { Metric, SourceConfig, SourceField, Zweck } from "../quellen/sources.js";
+import { mitZweck } from "../quellen/zuordnung.js";
 import { domaene, type HaEntitaet } from "../systeme/zugriff.js";
 
 export type Art = "wp" | "wallbox" | "auto";

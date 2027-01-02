@@ -5,11 +5,11 @@
 import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import type { SourceConfig } from "../src/sources.js";
+import type { SourceConfig } from "../src/quellen/sources.js";
 
 const db = await import("../src/db.js");
-const M = await import("../src/warmwasser.js");
-const W = await import("../src/wwkpi.js");
+const M = await import("../src/waerme/warmwasser.js");
+const W = await import("../src/waerme/wwkpi.js");
 after(() => db.schliesse());
 
 const q = (id: string, x: object = {}): SourceConfig =>
@@ -114,7 +114,7 @@ test("Kennzahlen: Gas, Fernwärme mit Wärmezähler, zwei Heizstäbe zusammen, M
 });
 
 test("Brennstoffzähler mit Warmwasserbetrieb ist selbst ein Erzeuger, nur mit dem Anteil für Warmwasser", async () => {
-  const B = await import("../src/brennstoff.js");
+  const B = await import("../src/waerme/brennstoff.js");
   const feld = (label: string, jsonPath = label) => ({ metric: "info", jsonPath, label, unit: "", valueType: "bool" });
   const gas = (x: object = {}) =>
     q("gas", {
@@ -151,7 +151,7 @@ test("Brennstoffzähler mit Warmwasserbetrieb ist selbst ein Erzeuger, nur mit d
     { von: "2026-04-02T06:15:00", bis: "2026-04-02T06:45:00" },
   ]);
   // Dieselbe Wärme wie in der Wärmebilanz
-  const { waermebilanz } = await import("../src/waermebilanz.js");
+  const { waermebilanz } = await import("../src/waerme/waermebilanz.js");
   nahe(waermebilanz("2026-04-02", "2026-04-02")[0].ww, 7.2, 1e-9);
   // Ein Kessel als eigenes Gerät hat Vorrang, ohne Meldung oder bei Handablesung gibt es keinen Erzeuger
   db.saveSources([gas({ bsErzeuger: "kessel" }), q("kessel", { wwArt: "gas" })]);
@@ -178,7 +178,7 @@ test("Wärmezähler: Neustart, Rücksprung und Fehlwerte", async () => {
   M.verarbeiteWaerme("z", 1002, "2026-04-01T10:15", t0 + 300_000);
   M.verarbeiteWaerme("z", 1003, "2026-04-01T10:30", t0 + 900_000);
   nahe(summe(), 3);
-  const N = (await import("../src/warmwasser.js?neustart=1" as string)) as typeof M;
+  const N = (await import("../src/waerme/warmwasser.js?neustart=1" as string)) as typeof M;
   N.verarbeiteWaerme("z", 1004.5, "2026-04-01T10:45", t0 + 1800_000);
   nahe(summe(), 4.5);
   N.verarbeiteWaerme("z", 5, "2026-04-01T11:00", t0 + 2400_000);
@@ -190,7 +190,7 @@ test("Wärmezähler: Neustart, Rücksprung und Fehlwerte", async () => {
 });
 
 test("Solarthermie ohne Wärmezähler: geschätzt aus der Erwärmung des Speichers", async () => {
-  const S = await import("../src/solarwaerme.js");
+  const S = await import("../src/waerme/solarwaerme.js");
   const { db: roh } = await import("../src/db/verbindung.js");
   const tag = "2026-05-10";
   const LITER = 289;

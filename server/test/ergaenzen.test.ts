@@ -11,11 +11,11 @@ import { BS_ARTEN } from "../../web/src/quellenModell.js";
 
 const db = await import("../src/db.js");
 const P = await import("../src/poller.js");
-const F = await import("../src/fetcher.js");
-const Z = await import("../src/zuordnung.js");
-const C = await import("../src/ccu.js");
-const R = await import("../src/raeume.js");
-const B = await import("../src/brennstoff.js");
+const F = await import("../src/quellen/fetcher.js");
+const Z = await import("../src/quellen/zuordnung.js");
+const C = await import("../src/geraete/ccu.js");
+const R = await import("../src/waerme/raeume.js");
+const B = await import("../src/waerme/brennstoff.js");
 const { leiteAb } = await import("../src/anlage/ableiten.js");
 const { anlageLive } = await import("../src/anlage/live.js");
 const { fluesse } = await import("../../web/src/anlage/fluss.js");
@@ -221,7 +221,7 @@ test("Räume: Werte kommen von den zugeordneten Geräten, Umbenennen ändert nic
 });
 
 test("HeishaMon: abgegebene Wärme zählt nie als Strom", async () => {
-  const { heishaFieldsFromNames: f } = await import("../src/heishamon.js");
+  const { heishaFieldsFromNames: f } = await import("../src/geraete/heishamon.js");
   const doc = (w: Record<string, string>) => ({
     heatpump: Object.entries(w).map(([Name, Value]) => ({ Name, Value })),
   });

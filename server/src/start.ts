@@ -5,12 +5,12 @@
 
 import { anlageLive } from "./anlage/live.js";
 import { bestaetigt } from "./anlage/stand.js";
-import { merkeSollwerte } from "./thermostatSoll.js";
+import { merkeSollwerte } from "./waerme/thermostatSoll.js";
 import { networkInterfaces } from "node:os";
-import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from "./accesscontrol.js";
-import { initAccessReader, pollExterneReader } from "./accessreader.js";
-import { schutzAktiv, startpasswortGilt } from "./auth.js";
-import { getLetzteCo2Intensitaet, holeCo2Intensitaet, setLetzteCo2Intensitaet } from "./co2.js";
+import { initAccessControl, setAccessAktionRunner, setAccessRegelTrigger } from "./geraete/accesscontrol.js";
+import { initAccessReader, pollExterneReader } from "./geraete/accessreader.js";
+import { schutzAktiv, startpasswortGilt } from "./nutzer/auth.js";
+import { getLetzteCo2Intensitaet, holeCo2Intensitaet, setLetzteCo2Intensitaet } from "./strom/co2.js";
 import { ALS_APP, DEMO, PORT, BROKER_PORT, BROKER_UMGEZOGEN, MOSQUITTO_PORTS } from "./config.js";
 import * as db from "./db.js";
 import {
@@ -20,30 +20,30 @@ import {
   setLppUmsetzung,
   stelleLimitsWiederHer,
   tickEebus,
-} from "./eebus.js";
-import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./fuel.js";
-import { sendHeishaCommands } from "./heishaControl.js";
+} from "./strom/eebus.js";
+import { parseStationIds, readFuelPrices, readFuelStation, setFuelState } from "./geraete/fuel.js";
+import { sendHeishaCommands } from "./geraete/heishaControl.js";
 import {
   loadLpcMonitorConfig,
   setLpcIstLeistungProvider,
   setLpcTeilLeistungProvider,
   tickLpcMonitor,
-} from "./lpcMonitor.js";
-import { loadLppControlConfig, setIstLeistungProvider, setLppLimit } from "./lppControl.js";
-import { starteHomeAssistant } from "./homeassistant.js";
+} from "./strom/lpcMonitor.js";
+import { loadLppControlConfig, setIstLeistungProvider, setLppLimit } from "./strom/lppControl.js";
+import { starteHomeAssistant } from "./homeassistant/homeassistant.js";
 import { starteEingang } from "./homeassistant/eingang.js";
-import { startCtEmulation } from "./marstekCt.js";
-import { starteAusloeser } from "./ausloeser.js";
+import { startCtEmulation } from "./geraete/marstekCt.js";
+import { starteAusloeser } from "./regeln/ausloeser.js";
 import { beobachteDienst, haDienst } from "./homeassistant/app.js";
-import { reconcileMqtt } from "./mqttClient.js";
-import { sperreBroker, startMqttBroker } from "./mqttbroker.js";
-import { notifyTransition } from "./notify.js";
+import { reconcileMqtt } from "./netzwerk/mqttClient.js";
+import { sperreBroker, startMqttBroker } from "./netzwerk/mqttbroker.js";
+import { notifyTransition } from "./nutzer/notify.js";
 import { autoZustand } from "./homeassistant/geraetearten.js";
 import { istSystem } from "./gemeinsam/systeme/ausdruck.js";
 import { starteSysteme } from "./systeme/ausgang.js";
 import { systemStandort } from "./systeme/zugriff.js";
-import { readSource } from "./fetcher.js";
-import { readPleosData, setPleosState } from "./pleos.js";
+import { readSource } from "./quellen/fetcher.js";
+import { readPleosData, setPleosState } from "./geraete/pleos.js";
 import {
   getCtFadeout,
   getCtNoAcCharge,
@@ -70,17 +70,17 @@ import {
   setCtNoAcDischargeStateProvider,
   setWpControlProvider,
   setWwBoostProvider,
-} from "./rules.js";
-import { startShellyDiscovery } from "./shellyudp.js";
-import { starteUpdateSuche } from "./updates.js";
-import { behoben, erklaere, stoerung, ueberwacht, mitTechnik } from "./stoerungen.js";
+} from "./regeln/rules.js";
+import { startShellyDiscovery } from "./geraete/shellyudp.js";
+import { starteUpdateSuche } from "./betrieb/updates.js";
+import { behoben, erklaere, stoerung, ueberwacht, mitTechnik } from "./betrieb/stoerungen.js";
 import { pruefePlan, setSaugerQuellen } from "./sauger/sauger.js";
-import { pruefeUrlaub } from "./urlaub.js";
+import { pruefeUrlaub } from "./regeln/urlaub.js";
 import { APP_VERSION } from "./version.js";
-import { backfillAussenTempModus, backfillKompressorHz, backfillPumpeEnergie, backfillWpKpi } from "./wpkpi.js";
-import { startWpScheduler } from "./wpScheduler.js";
-import { startWwBoost } from "./wwBoost.js";
-import { steuerWp } from "./wpGeraet.js";
+import { backfillAussenTempModus, backfillKompressorHz, backfillPumpeEnergie, backfillWpKpi } from "./waerme/wpkpi.js";
+import { startWpScheduler } from "./waerme/wpScheduler.js";
+import { startWwBoost } from "./waerme/wwBoost.js";
+import { steuerWp } from "./waerme/wpGeraet.js";
 
 // Eingebauten MQTT-Broker starten. Gehört der Port in Home Assistant schon dem Mosquitto broker, bleibt er aus.
 function starteBroker() {

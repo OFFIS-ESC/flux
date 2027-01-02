@@ -3,7 +3,7 @@
 
 // Saugroboter von Dreame und Mova über die Cloud des Herstellers. Nummern und Bedeutung der Werte stehen in
 // protokoll.ts.
-import type { SourceConfig } from "../sources.js";
+import type { SourceConfig } from "../quellen/sources.js";
 import {
   NichtErreichbar,
   TEILE,

@@ -11,10 +11,10 @@
 
 import { DEMO } from "../config.js";
 import * as db from "../db.js";
-import { erklaere, type Erklaerung } from "../fehlertexte.js";
+import { erklaere, type Erklaerung } from "../betrieb/fehlertexte.js";
 import { anzeige, baueBefehle, fuehreAus, letzter, type Befehl } from "../homeassistant/bedienung.js";
 import { baueGeraete, type Geraet } from "../homeassistant/geraete.js";
-import { behoben, mitTechnik, stoerung } from "../stoerungen.js";
+import { behoben, mitTechnik, stoerung } from "../betrieb/stoerungen.js";
 import { SYSTEMNAME } from "../gemeinsam/systeme/ausdruck.js";
 import type { Abfrage } from "./abfrage.js";
 import { IOB_BASIS, iobroker, liesPunkte } from "./iobroker.js";

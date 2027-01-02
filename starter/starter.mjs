@@ -27,7 +27,7 @@ const F = {
   ...JSON.parse(process.env.FLUX_STARTER_FRISTEN || "{}"),
 };
 
-const BEHALTEN = 1; // Sicherungen, älteste zuerst weg. FLUX räumt beim Start ebenso auf (server/src/einspielen.ts)
+const BEHALTEN = 1; // Sicherungen, älteste zuerst weg. FLUX räumt beim Start ebenso auf (server/src/betrieb/einspielen.ts)
 
 fs.mkdirSync(P.log, { recursive: true });
 const LOGDATEI = path.join(P.log, "flux.log");

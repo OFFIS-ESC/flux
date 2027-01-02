@@ -23,7 +23,7 @@ import { pvFarben } from "../../web/src/ui/pvFarben.js";
 const db = await import("../src/db.js");
 const P = await import("../src/poller.js");
 const { wertAusZuordnung } = await import("../src/routen/waermepumpe.js");
-const { mitBild } = await import("../src/wpGeraet.js");
+const { mitBild } = await import("../src/waerme/wpGeraet.js");
 
 after(() => {
   P.setSources([]);

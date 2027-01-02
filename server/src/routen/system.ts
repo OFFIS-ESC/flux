@@ -6,12 +6,19 @@
 import { Router } from "express";
 import { DEMO, PORT } from "../config.js";
 import * as db from "../db.js";
-import { ergebnisGesehen, spieleEin } from "../einspielen.js";
+import { ergebnisGesehen, spieleEin } from "../betrieb/einspielen.js";
 import { broadcast, getDiagnostics, getState, subscribe } from "../poller.js";
-import { filtereState, rechteVon } from "../rechte.js";
+import { filtereState, rechteVon } from "../nutzer/rechte.js";
 import { OhneSignatur } from "../signatur.js";
-import { blendeAus, setzeNachts, setzeUpdateSuche, spieleNeuesteEin, sucheUpdate, updateStand } from "../updates.js";
-import { getStoerungen, hakeAb, schalteStumm } from "../stoerungen.js";
+import {
+  blendeAus,
+  setzeNachts,
+  setzeUpdateSuche,
+  spieleNeuesteEin,
+  sucheUpdate,
+  updateStand,
+} from "../betrieb/updates.js";
+import { getStoerungen, hakeAb, schalteStumm } from "../betrieb/stoerungen.js";
 import { APP_VERSION } from "../version.js";
 
 export const router = Router();

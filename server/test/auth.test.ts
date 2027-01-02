@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import express from "express";
-import { authOeffentlich, authVerwaltung, darf, setzeStartpasswort, zugriffsschutz } from "../src/auth.js";
+import { authOeffentlich, authVerwaltung, darf, setzeStartpasswort, zugriffsschutz } from "../src/nutzer/auth.js";
 import { seitenleiste } from "../src/homeassistant/app.js";
 import * as db from "../src/db.js";
 

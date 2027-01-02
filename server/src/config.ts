@@ -9,7 +9,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { ALS_APP, appBroker, appOption } from "./appOptionen.js";
+import { ALS_APP, appBroker, appOption } from "./betrieb/appOptionen.js";
 
 export { ALS_APP };
 

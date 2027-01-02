@@ -2,7 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Was darf der angemeldete Nutzer? Die Oberfläche blendet danach nur aus oder sperrt. Verbindlich
-// prüft der Server jede Anfrage (server/src/rechte.ts).
+// prüft der Server jede Anfrage (server/src/nutzer/rechte.ts).
 
 import { useSyncExternalStore, type ReactNode } from "react";
 

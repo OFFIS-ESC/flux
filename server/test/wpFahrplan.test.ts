@@ -8,10 +8,10 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, beforeEach, mock, test } from "node:test";
 
-const F = await import("../src/wpScheduler.js");
-const H = await import("../src/heishaControl.js");
+const F = await import("../src/waerme/wpScheduler.js");
+const H = await import("../src/geraete/heishaControl.js");
 const P = await import("../src/poller.js");
-const S = await import("../src/stoerungen.js");
+const S = await import("../src/betrieb/stoerungen.js");
 const db = await import("../src/db.js");
 const befehle: string[] = [];
 let geht = true;

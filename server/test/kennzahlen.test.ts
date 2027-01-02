@@ -8,16 +8,16 @@ import { after, before, test } from "node:test";
 
 const db = await import("../src/db.js");
 const d = db.default;
-const W = await import("../src/wpkpi.js");
-const WW = await import("../src/wwkpi.js");
-const B = await import("../src/boersenstatistik.js");
-const S = await import("../src/steuerempfehlung.js");
-const R = await import("../src/rueckblick.js");
-const A = await import("../src/abkuehlung.js");
-const L = await import("../src/ladeplaner.js");
-const G = await import("../src/speicherWirkungsgrad.js");
-const C = await import("../src/ccu.js");
-const P = await import("../src/pvanlagen.js");
+const W = await import("../src/waerme/wpkpi.js");
+const WW = await import("../src/waerme/wwkpi.js");
+const B = await import("../src/strom/boersenstatistik.js");
+const S = await import("../src/waerme/steuerempfehlung.js");
+const R = await import("../src/auswertung/rueckblick.js");
+const A = await import("../src/waerme/abkuehlung.js");
+const L = await import("../src/mobilitaet/ladeplaner.js");
+const G = await import("../src/strom/speicherWirkungsgrad.js");
+const C = await import("../src/geraete/ccu.js");
+const P = await import("../src/strom/pvanlagen.js");
 
 const nahe = (ist: number | null | undefined, soll: number, was: string, tol = 0.001) =>
   assert.ok(ist != null && Math.abs(ist - soll) <= tol, `${was}: ${ist} statt ${soll}`);
@@ -151,7 +151,7 @@ test("Warmwasser: Tage und Anteile je Erzeuger, Bereitschaft der Solarpumpe zäh
     ],
   );
 
-  const M = await import("../src/warmwasser.js");
+  const M = await import("../src/waerme/warmwasser.js");
   d.exec("DELETE FROM warmwasser_data");
   assert.equal(WW.aktuelleSpeicherWaerme().kwh, null);
   db.saveWarmwasser("2026-02-10T12:00:00", 60, 40);

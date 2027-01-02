@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 
 const G = await import("../src/homeassistant/geraete.js");
-const H = await import("../src/homeassistant.js");
+const H = await import("../src/homeassistant/homeassistant.js");
 const P = await import("../src/poller.js");
 const { lastRead, recordSuccess } = await import("../src/poller/messwerte.js");
 const db = await import("../src/db.js");

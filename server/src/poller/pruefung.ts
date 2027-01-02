@@ -7,20 +7,20 @@
 import fs from "node:fs";
 import { BROKER_PORT, DATEN, DEMO } from "../config.js";
 import * as db from "../db.js";
-import { getEebusState } from "../eebus.js";
-import { istPvZeit } from "../anomaly.js";
-import { getCtFehler } from "../marstekCt.js";
-import { getMqttStatus } from "../mqttbroker.js";
-import { heishaNutztInternenBroker } from "../mqttClient.js";
-import type { Erklaerung } from "../fehlertexte.js";
+import { getEebusState } from "../strom/eebus.js";
+import { istPvZeit } from "../auswertung/anomaly.js";
+import { getCtFehler } from "../geraete/marstekCt.js";
+import { getMqttStatus } from "../netzwerk/mqttbroker.js";
+import { heishaNutztInternenBroker } from "../netzwerk/mqttClient.js";
+import type { Erklaerung } from "../betrieb/fehlertexte.js";
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { systemBereit, systemVon } from "../systeme/zugriff.js";
-import * as pvanlagen from "../pvanlagen.js";
-import type { SourceConfig } from "../sources.js";
-import { behoben, erklaere, getStoerungen, nurNoch, stoerung, mitTechnik } from "../stoerungen.js";
+import * as pvanlagen from "../strom/pvanlagen.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { behoben, erklaere, getStoerungen, nurNoch, stoerung, mitTechnik } from "../betrieb/stoerungen.js";
 import { FLUX_START_MS, isFreshForControl, powerOf, sourceStatus } from "./messwerte.js";
 import { getCtSinkInfo, getSinkStatus } from "./senken.js";
-import { leserAusfall } from "../accessreader.js";
+import { leserAusfall } from "../geraete/accessreader.js";
 import { sinks, sourceById, sourceEnabled, sources } from "./zustand.js";
 
 // Rollen mit eigenem Abruf (start.ts) oder die sich von selbst melden (RFID-Leser). Sie haben keine Adresse zum

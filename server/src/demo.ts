@@ -16,12 +16,12 @@ import { DatabaseSync } from "node:sqlite";
 import express, { type Router } from "express";
 import { DATEN, DB_PFAD, DEMO, PORT } from "./config.js";
 import * as db from "./db.js";
-import { emuBezug } from "./emu.js";
-import { heishaFieldsFromNames, HEISHA_DEFAULT_NAMES } from "./heishamon.js";
-import { DEMO_RAEUME, SaugerCloud } from "./demoSauger.js";
-import { ValetudoRobo } from "./demoValetudo.js";
-import type { SourceConfig, SourceField } from "./sources.js";
-import { vomSelbenRechner } from "./auth.js";
+import { emuBezug } from "./strom/emu.js";
+import { heishaFieldsFromNames, HEISHA_DEFAULT_NAMES } from "./geraete/heishamon.js";
+import { DEMO_RAEUME, SaugerCloud } from "./demo/demoSauger.js";
+import { ValetudoRobo } from "./demo/demoValetudo.js";
+import type { SourceConfig, SourceField } from "./quellen/sources.js";
+import { vomSelbenRechner } from "./nutzer/auth.js";
 import { auswerten, flaecheVon, uebernehme, type Plan } from "./gemeinsam/anlage/grundriss.js";
 import type { Flaeche } from "./gemeinsam/anlage/huelle.js";
 import { ersetzeConfig, type Auftrag, type Termin } from "./sauger/auftraege.js";
@@ -40,7 +40,7 @@ import {
   vorhersagefehler,
   wetter,
   zeit,
-} from "./demoHaus.js";
+} from "./demo/demoHaus.js";
 
 const TAGE = 400,
   ROHTAGE = 21,

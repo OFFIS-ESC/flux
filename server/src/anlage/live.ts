@@ -4,21 +4,21 @@
 // Was tun die Geräte der Anlage gerade? Gelesen wird nur, was über die Verbindungen eines Geräts bekannt ist, und zwar
 // nach Rolle, Größe und Bedeutung, nie nach Namen. Was niemand misst, bleibt unbekannt (null) und wird nicht vermutet.
 
-import { brennstoffLive, machtWarmwasser } from "../brennstoff.js";
+import { brennstoffLive, machtWarmwasser } from "../waerme/brennstoff.js";
 import * as db from "../db.js";
-import { getEebusState } from "../eebus.js";
-import { getEvccState } from "../evcc.js";
-import { getAcState } from "../mitsubishiac.js";
-import { getPleosState } from "../pleos.js";
+import { getEebusState } from "../strom/eebus.js";
+import { getEvccState } from "../geraete/evcc.js";
+import { getAcState } from "../geraete/mitsubishiac.js";
+import { getPleosState } from "../geraete/pleos.js";
 import { getLastRead, getSources, isStale, powerOf } from "../poller.js";
 import { sourceStatus } from "../poller/messwerte.js";
 import { wasserLaeuft } from "../poller/wasser.js";
-import { aussenLuft, raumGeraete, raumTemperatur, raumWerte } from "../raeume.js";
-import type { SourceConfig } from "../sources.js";
-import { getValloxState } from "../vallox.js";
-import { waermeerzeuger } from "../warmwasser.js";
-import { istHeishamon } from "../wpGeraet.js";
-import { mitZweck, zahlMit } from "../zuordnung.js";
+import { aussenLuft, raumGeraete, raumTemperatur, raumWerte } from "../waerme/raeume.js";
+import type { SourceConfig } from "../quellen/sources.js";
+import { getValloxState } from "../geraete/vallox.js";
+import { waermeerzeuger } from "../waerme/warmwasser.js";
+import { istHeishamon } from "../waerme/wpGeraet.js";
+import { mitZweck, zahlMit } from "../quellen/zuordnung.js";
 import { aktiv, type Anlage, type Teil } from "../gemeinsam/anlage/modell.js";
 
 // an: läuft gerade. w: elektrische Leistung, beim Netz positiv für Bezug, bei der Batterie positiv für Laden.

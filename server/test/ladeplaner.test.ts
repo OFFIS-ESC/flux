@@ -6,7 +6,7 @@ import "./hilfen.js";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 
-const L = await import("../src/ladeplaner.js");
+const L = await import("../src/mobilitaet/ladeplaner.js");
 const db = await import("../src/db.js");
 after(() => db.schliesse());
 

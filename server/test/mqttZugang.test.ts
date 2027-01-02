@@ -8,12 +8,12 @@ import { createServer, type AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import mqtt, { type MqttClient } from "mqtt";
 
-const B = await import("../src/mqttbroker.js");
-const Z = await import("../src/mqttZugang.js");
-const { INTERN } = await import("../src/mqttIntern.js");
+const B = await import("../src/netzwerk/mqttbroker.js");
+const Z = await import("../src/netzwerk/mqttZugang.js");
+const { INTERN } = await import("../src/netzwerk/mqttIntern.js");
 const P = await import("../src/poller.js");
-const { darf } = await import("../src/auth.js");
-const { getStoerungen } = await import("../src/stoerungen.js");
+const { darf } = await import("../src/nutzer/auth.js");
+const { getStoerungen } = await import("../src/betrieb/stoerungen.js");
 const db = await import("../src/db.js");
 const ruhe = (ms = 200) => new Promise((r) => setTimeout(r, ms));
 const offen: MqttClient[] = [];

@@ -4,14 +4,14 @@
 // Schnittstellen für Kosten, Tarife, Börsenpreise und Energy Sharing.
 
 import { Router } from "express";
-import { computeBoersenStatistik, computeJahresvergleich, verfuegbareJahre } from "../boersenstatistik.js";
-import { computeSharingAnalysis, computeTagBezugVergleich, computeTagesKosten } from "../costs.js";
+import { computeBoersenStatistik, computeJahresvergleich, verfuegbareJahre } from "../strom/boersenstatistik.js";
+import { computeSharingAnalysis, computeTagBezugVergleich, computeTagesKosten } from "../strom/costs.js";
 import * as db from "../db.js";
-import { pickPeriode } from "../periods.js";
+import { pickPeriode } from "../strom/periods.js";
 import { currentDayHistory, getSources, saveEnergySettings, setCosts } from "../poller.js";
-import { computeSharingDay } from "../sharing.js";
-import { is42cRole } from "../sources.js";
-import { fetchSpotpreise, spotSourceUrl } from "../spotprices.js";
+import { computeSharingDay } from "../strom/sharing.js";
+import { is42cRole } from "../quellen/sources.js";
+import { fetchSpotpreise, spotSourceUrl } from "../strom/spotprices.js";
 import { isoToday } from "./gemeinsam.js";
 
 export const router = Router();
