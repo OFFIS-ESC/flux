@@ -5,19 +5,6 @@
 // Daraus entstehen auf Wunsch die Außenflächen der Räume.
 
 import { useMemo, useRef, useState, type PointerEvent as Zeiger, type ReactNode } from "react";
-import { entferneBauplan, liesBauplan, speichereBauplan } from "./bauplan";
-import { benenneInListe, merke } from "./AnlageRaeume";
-import type { AnlageStand } from "./anlageStand";
-import { zahlText } from "../ui/chartUtils";
-import {
-  ARTEN,
-  aendere,
-  neueId,
-  raumDazu,
-  wertText,
-  type Anlage,
-  type Teil,
-} from "../../../server/src/gemeinsam/anlage/modell";
 import {
   wandTeile,
   drehe,
@@ -29,34 +16,56 @@ import {
   deckung,
   skaliere,
   flaecheVon,
-  innen,
   rahmen,
   rueckeEcke,
-  schildPlatz,
   seite,
-  setzeSeite,
-  teileSeite,
   uebernehme,
   type Plan,
   type PlanBild,
-  type PlanFlaeche,
   type PlanRaum,
   type Punkt,
 } from "../../../server/src/gemeinsam/anlage/grundriss";
-import { FLAECHEN, GRENZEN, RICHTUNGEN, richtungVon } from "../../../server/src/gemeinsam/anlage/huelle";
-import { Hinweisbox, Karte, Klappzeile, Umschalter } from "../ui/Bausteine";
-import { DateiWahl, Feld, Formular, ZahlFeld } from "../ui/Formular";
+import {
+  aendere,
+  neueId,
+  raumDazu,
+  wertText,
+  type Anlage,
+  type Teil,
+} from "../../../server/src/gemeinsam/anlage/modell";
+import { Karte, Umschalter } from "../ui/Bausteine";
+import { Formular, ZahlFeld } from "../ui/Formular";
+import { benenneInListe, merke } from "./AnlageRaeume";
+import {
+  FOLGE,
+  GrundrissHilfe,
+  GrundrissWerkzeuge,
+  Arbeitsschritt,
+  Wandlegende,
+  NeuerRaum,
+  RaumMasse,
+  AussenflaechenKarte,
+} from "./GrundrissBedienung";
+import {
+  FELD,
+  rund,
+  RASTER,
+  type Modus,
+  type Zug,
+  type Zieh,
+  schieb,
+  eckig,
+  Zeichenflaeche,
+  Nordpfeil,
+} from "./GrundrissZeichnung";
+import type { AnlageStand } from "./anlageStand";
+import { liesBauplan, speichereBauplan } from "./bauplan";
 
-const FELD = ARTEN.raum.felder[0];
-const FOLGE = FELD.optionen!.map(([k]) => k);
-const RASTER = 0.05;
 const FANG = 0.2;
-const rund = (x: number) => Math.round(x * 100) / 100;
-const genau = (x: number) => Math.round(x * 1000) / 1000;
+
 const raster = (x: number) => rund(Math.round(x / RASTER) * RASTER);
 const leer = (): Plan => ({ nord: 0, wand: 40, stockwerke: [] });
 const raumM2 = (t: Teil) => (typeof t.werte.flaeche === "number" ? t.werte.flaeche : 12);
-const schieb = (p: Punkt[], dx: number, dy: number): Punkt[] => p.map(([x, y]) => [genau(x + dx), genau(y + dy)]);
 
 const mitRaum = (plan: Plan, geschoss: string, raum: string, punkte: Punkt[] | null): Plan => {
   const stockwerke = plan.stockwerke.some((s) => s.geschoss === geschoss)
@@ -95,29 +104,6 @@ function fang(eigene: number[], andere: number[], toleranz: number, luecke: numb
 
   return best ?? raster(toleranz);
 }
-
-const text = (f: PlanFlaeche) =>
-  `${FLAECHEN[f.art].l}${f.azimut != null ? ` nach ${RICHTUNGEN.find(([k]) => k === richtungVon(f.azimut!))![1]}` : ""}${f.grenzt !== "aussen" ? ` (${GRENZEN[f.grenzt]})` : ""}`;
-
-// Was der Finger gerade tut, wenn er keinen Raum bewegt: einen Raum über dem Bauplan aufziehen, den Maßstab setzen, das
-// Bild schieben.
-type Modus =
-  | { art: "neu"; raum: string | null; name: string }
-  | { art: "mass"; p: Punkt[] }
-  | { art: "bild" }
-  | { art: "geschoss" };
-
-type Zieh = {
-  id: number;
-  art: "neu" | "mass" | "bild" | "geschoss" | "sicht";
-  i: number;
-  von: Punkt;
-  bis: Punkt;
-  bild?: PlanBild;
-  mitte?: Punkt;
-};
-
-type Zug = { id: number; art: "raum" | "ecke" | "dreh"; i: number; start: Punkt; punkte: Punkt[]; jetzt: Punkt[] };
 
 // Zeichenfläche für ein Geschoss: Räume anlegen, verschieben, drehen und Maße eingeben.
 export function GrundrissKarte({
@@ -333,19 +319,6 @@ export function GrundrissKarte({
     } finally {
       setLaedt(false);
     }
-  };
-
-  const eckig = (ziehen: Zieh): Punkt[] => {
-    const x0 = Math.min(ziehen.von[0], ziehen.bis[0]);
-    const x1 = Math.max(ziehen.von[0], ziehen.bis[0]);
-    const y0 = Math.min(ziehen.von[1], ziehen.bis[1]);
-    const y1 = Math.max(ziehen.von[1], ziehen.bis[1]);
-    return [
-      [rund(x0), rund(y0)],
-      [rund(x1), rund(y0)],
-      [rund(x1), rund(y1)],
-      [rund(x0), rund(y1)],
-    ];
   };
 
   // Ecken beim Aufziehen rasten wie sonst an den Wänden der anderen Räume ein.
@@ -660,39 +633,12 @@ export function GrundrissKarte({
     melde({ ok: true, text: "Außenflächen übernommen. Prüfe jetzt Fenster und Aufbauten bei den Räumen." });
   };
 
-  const linien = (von: number, l: number) => Array.from({ length: Math.ceil(l) + 1 }, (_, i) => Math.ceil(von) + i);
   return (
     <>
       <Karte
         titel="Grundriss"
         zusatz={`${raeume.length - ohneGeschoss.length ? stoecke.reduce((n, g) => n + passend(g).length, 0) : 0} von ${raeume.length} Räumen`}
-        info={
-          <>
-            <p>
-              Hast du einen Bauplan? Lade ihn als Foto, Scan oder PDF. Dann zeigst du FLUX eine Strecke, deren Länge du
-              kennst, und ziehst die Räume darüber auf. Fotografiere möglichst gerade von oben. Das Bild bleibt auf
-              deinem eigenen Rechner.
-            </p>
-            <p>
-              Ohne Bauplan fügst du die Räume hinzu, tippst die Seitenlängen ein und ziehst sie an ihren Platz. Wände
-              rasten aneinander ein, eine gestrichelte Linie zeigt, woran.
-            </p>
-            <p>
-              Die Farben zeigen, wie FLUX den Plan liest: Außenwände sind blau, Wände zwischen beheizten Räumen dünn und
-              grau. Ist eine Innenwand blau, liegen die Räume zu weit auseinander.
-            </p>
-            <p>
-              Für einen Raum in L-Form teile eine Wand, dann lässt sich die eine Hälfte verschieben. Steht ein
-              Gebäudeteil schräg, etwa eine Garage, drehst du ihn am runden Pfeil. Das Geschoss darunter siehst du
-              gestrichelt, im untersten das darüber. Die Geschosse müssen übereinander liegen, sonst hält FLUX den Boden
-              für Erdreich. Mit „Geschoss ausrichten“ verschiebst du alle Räume samt Bauplan auf einmal.
-            </p>
-            <p>
-              FLUX erkennt daraus Außenwände mit Richtung, Böden, Decken und Dach. In die Heizlast gehen sie erst ein,
-              wenn du sie unten übernimmst.
-            </p>
-          </>
-        }
+        info={<GrundrissHilfe />}
         rechts={
           vorher.length > 0 &&
           !modus && (
@@ -732,513 +678,75 @@ export function GrundrissKarte({
         )}
         {geschoss && (
           <>
-            <div className="ui-reihe ui-abstand">
-              {!modus && (
-                <>
-                  <DateiWahl
-                    label={laedt ? "Wird gelesen …" : bild ? "Anderer Bauplan" : "Bauplan laden"}
-                    art="image/*,application/pdf"
-                    disabled={laedt}
-                    onDatei={(d) => void lade(d)}
-                  />
-                  {hier.length > 0 && unten.length > 0 && (
-                    <button
-                      type="button"
-                      className="ui-btn"
-                      onClick={() => {
-                        setWahl(null);
-                        setModus({ art: "geschoss" });
-                      }}
-                    >
-                      Geschoss ausrichten
-                    </button>
-                  )}
-                  {bild && (
-                    <>
-                      <button
-                        type="button"
-                        className="ui-btn"
-                        onClick={() => {
-                          setWahl(null);
-                          setModus({ art: "mass", p: [] });
-                        }}
-                      >
-                        Maßstab
-                      </button>
-                      <button
-                        type="button"
-                        className="ui-btn"
-                        onClick={() => {
-                          setWahl(null);
-                          setModus({ art: "bild" });
-                        }}
-                      >
-                        Bild verschieben
-                      </button>
-                      <button type="button" className="ui-btn" aria-pressed={blass} onClick={() => setBlass(!blass)}>
-                        {blass ? "Bild zeigen" : "Bild ausblenden"}
-                      </button>
-                    </>
-                  )}
-                  {stoecke.length < FOLGE.length && (
-                    <select
-                      className="ui-auswahl"
-                      aria-label="Geschoss hinzufügen"
-                      value=""
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          setExtra([...extra, geschoss, e.target.value]);
-                          setGeschoss(e.target.value);
-                          setWahl(null);
-                        }
-                      }}
-                    >
-                      <option value="">Geschoss hinzufügen …</option>
-                      {FOLGE.filter((g) => !stoecke.includes(g)).map((g) => (
-                        <option key={g} value={g}>
-                          {wertText(FELD, g)}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </>
-              )}
-              <span className="ui-reihe gr-zoom">
-                <button
-                  type="button"
-                  className="ui-btn ui-btn-quad"
-                  aria-label="Kleiner"
-                  disabled={zoom <= 1}
-                  onClick={() => {
-                    const z = Math.max(1, zoom / 1.5);
-                    setZoom(z < 1.1 ? 1 : z);
-                    if (z < 1.1) setMitte(null);
-                  }}
-                >
-                  −
-                </button>
-                <button
-                  type="button"
-                  className="ui-btn ui-btn-quad"
-                  aria-label="Größer"
-                  disabled={zoom > 7}
-                  onClick={() => {
-                    setMitte([sichtfeld.x + sichtfeld.b / 2, sichtfeld.y + sichtfeld.h / 2]);
-                    setZoom(zoom * 1.5);
-                  }}
-                >
-                  +
-                </button>
-              </span>
-            </div>
+            <GrundrissWerkzeuge
+              modus={modus}
+              laedt={laedt}
+              bild={bild}
+              lade={lade}
+              hier={hier}
+              unten={unten}
+              setWahl={setWahl}
+              setModus={setModus}
+              blass={blass}
+              setBlass={setBlass}
+              stoecke={stoecke}
+              setExtra={setExtra}
+              extra={extra}
+              geschoss={geschoss}
+              setGeschoss={setGeschoss}
+              zoom={zoom}
+              setZoom={setZoom}
+              setMitte={setMitte}
+              sichtfeld={sichtfeld}
+            />
             {modus && (
-              <div className="gr-modus" role="status">
-                <div>
-                  {modus.art === "neu" ? (
-                    <>
-                      Ziehe <b>{modus.name}</b> im Plan auf: Finger auf eine Ecke setzen und zur gegenüberliegenden
-                      ziehen. Verwinkelte Räume passt du danach an.
-                    </>
-                  ) : modus.art === "geschoss" ? (
-                    <>
-                      Schiebe das ganze Geschoss, bis Treppe und Außenwände über dem gestrichelten liegen:{" "}
-                      <b>{wertText(FELD, bezugG)}</b>. Räume und Bauplan wandern zusammen.
-                    </>
-                  ) : modus.art === "bild" ? (
-                    <>
-                      {unten.length ? (
-                        <>
-                          Ziehe das Bild so, dass Treppe und Außenwände über dem gestrichelten Geschoss liegen:{" "}
-                          <b>{wertText(FELD, bezugG)}</b>.
-                        </>
-                      ) : (
-                        <>Ziehe das Bild an die richtige Stelle.</>
-                      )}
-                      {hier.length > 0 && " Gezeichnete Räume bleiben dabei stehen."}
-                    </>
-                  ) : modus.p.length < 2 ? (
-                    <>
-                      Tippe{" "}
-                      {modus.p.length
-                        ? "das andere Ende der Strecke an"
-                        : "zwei Punkte an, deren Abstand du kennst. Am besten eine ganze Hauswand oder eine Maßkette"}
-                      .
-                    </>
-                  ) : (
-                    <>Schiebe die Punkte genau an ihre Stelle und trage die Länge ein.</>
-                  )}
-                </div>
-                <div className="ui-reihe">
-                  {messbar && (
-                    <div
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") nimmMass();
-                      }}
-                    >
-                      <ZahlFeld
-                        label="Länge in Wirklichkeit"
-                        einheit="m"
-                        min={0.2}
-                        max={200}
-                        wert={meter}
-                        onChange={setMeter}
-                      />
-                    </div>
-                  )}
-                  {messbar && (
-                    <button type="button" className="ui-btn haupt" disabled={!meter} onClick={nimmMass}>
-                      Maßstab übernehmen
-                    </button>
-                  )}
-                  {modus.art === "geschoss" && (
-                    <button type="button" className="ui-btn haupt" onClick={richteAus}>
-                      Automatisch ausrichten
-                    </button>
-                  )}
-                  <button type="button" className="ui-btn" onClick={() => setModus(null)}>
-                    {modus.art === "bild" || modus.art === "geschoss" ? "Fertig" : "Abbrechen"}
-                  </button>
-                </div>
-                {modus.art === "bild" && bild && (
-                  <div className="ui-reihe">
-                    <button
-                      type="button"
-                      className="ui-btn"
-                      onClick={() => setzeBild({ ...bild, dreh: (bild.dreh + 90) % 360 })}
-                    >
-                      Um 90° drehen
-                    </button>
-                    <div>
-                      <ZahlFeld
-                        label="Fein drehen"
-                        einheit="°"
-                        min={-360}
-                        max={360}
-                        wert={bild.dreh}
-                        onChange={(x) => setzeBild({ ...bild, dreh: x === "" ? 0 : x })}
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      className="ui-btn gefahr"
-                      onClick={() => {
-                        if (
-                          window.confirm("Den Bauplan dieses Geschosses entfernen? Die gezeichneten Räume bleiben.")
-                        ) {
-                          setzeBild(null);
-                          setModus(null);
-                          void entferneBauplan(geschoss);
-                        }
-                      }}
-                    >
-                      Bauplan entfernen
-                    </button>
-                  </div>
-                )}
-              </div>
+              <Arbeitsschritt
+                modus={modus}
+                bezugG={bezugG}
+                unten={unten}
+                hier={hier}
+                messbar={messbar}
+                nimmMass={nimmMass}
+                meter={meter}
+                setMeter={setMeter}
+                richteAus={richteAus}
+                setModus={setModus}
+                bild={bild}
+                setzeBild={setzeBild}
+                geschoss={geschoss}
+              />
             )}
             <div className="gr-rahmen">
-              <svg
-                ref={svg}
-                viewBox={`${sichtfeld.x} ${sichtfeld.y} ${sichtfeld.b} ${sichtfeld.h}`}
-                className={`gr-plan${modus || zoom > 1 ? " fest" : ""}${bildJetzt && !blass ? " mitbild" : ""}${modus ? " modus" : ""}`}
-                role="group"
-                aria-label={`Grundriss ${wertText(FELD, geschoss)}`}
-                onPointerDown={hebeAn}
-                onPointerMove={fuehre}
-                onPointerUp={() => lasse(true)}
-                onPointerCancel={() => lasse(false)}
-              >
-                {bildJetzt && !blass && (
-                  <image
-                    href={`api/anlage/bauplan/${geschoss}?t=${bildJetzt.am}`}
-                    x={bildJetzt.x - bildJetzt.b / 2}
-                    y={bildJetzt.y - (bildJetzt.b * bildJetzt.v) / 2}
-                    width={bildJetzt.b}
-                    height={bildJetzt.b * bildJetzt.v}
-                    transform={`rotate(${bildJetzt.dreh} ${bildJetzt.x} ${bildJetzt.y})`}
-                    preserveAspectRatio="none"
-                    pointerEvents="none"
-                  />
-                )}
-                <g className="gr-raster" strokeWidth={schriftgroesse * 0.05}>
-                  {linien(sichtfeld.x, sichtfeld.b).map((x) => (
-                    <path key={`x${x}`} d={`M${x} ${sichtfeld.y}v${sichtfeld.h}`} />
-                  ))}
-                  {linien(sichtfeld.y, sichtfeld.h).map((y) => (
-                    <path key={`y${y}`} d={`M${sichtfeld.x} ${y}h${sichtfeld.b}`} />
-                  ))}
-                </g>
-                {unten.map((r) => (
-                  <polygon
-                    key={`u${r.raum}`}
-                    className="gr-unten"
-                    strokeWidth={schriftgroesse * 0.12}
-                    strokeDasharray={`${schriftgroesse * 0.6} ${schriftgroesse * 0.4}`}
-                    points={r.punkte.join(" ")}
-                  />
-                ))}
-                {[...hier]
-                  .sort((x, y) => Number(x.raum === wahl) - Number(y.raum === wahl))
-                  .map((raum) => {
-                    const punkte = punkteVon(raum);
-                    const schild = schildPlatz(punkte);
-                    const aktiv = raum.raum === wahl;
-                    const kalt = anlage.teile.find((t) => t.id === raum.raum)?.werte.unbeheizt === true;
-                    const raumname = name(raum.raum);
-                    const schildgroesse = Math.min(
-                      schriftgroesse * 1.5,
-                      (schild.b * 1.7) / Math.max(6, raumname.length),
-                    );
-                    return (
-                      <g key={raum.raum}>
-                        <polygon
-                          className={`gr-raum${aktiv ? " an" : ""}${kalt ? " kalt" : ""}`}
-                          strokeWidth={schriftgroesse * (aktiv ? 0.7 : 0.08)}
-                          points={punkte.join(" ")}
-                          tabIndex={0}
-                          role="button"
-                          aria-pressed={aktiv}
-                          aria-label={`${raumname}, ${zahlText(flaecheVon(punkte), 1)} m²`}
-                          onKeyDown={(ereignis) => {
-                            if (ereignis.key === "Enter" || ereignis.key === " ") {
-                              ereignis.preventDefault();
-                              setWahl(raum.raum);
-                              return;
-                            }
-
-                            const punkt = (
-                              { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<
-                                string,
-                                Punkt
-                              >
-                            )[ereignis.key];
-
-                            if (punkt && aktiv) {
-                              ereignis.preventDefault();
-                              setzePunkte(schieb(raum.punkte, punkt[0] * RASTER, punkt[1] * RASTER));
-                            }
-                          }}
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            beginne(e, raum, "raum");
-                          }}
-                        />
-                        <text
-                          x={schild.x}
-                          y={schild.y}
-                          fontSize={schildgroesse}
-                          textAnchor="middle"
-                          pointerEvents="none"
-                        >
-                          <tspan>{raumname}</tspan>
-                          <tspan x={schild.x} dy={schildgroesse * 1.2} className="gr-klein">
-                            {zahlText(flaecheVon(punkte), 1)} m²
-                          </tspan>
-                        </text>
-                      </g>
-                    );
-                  })}
-                <g className="gr-waende" pointerEvents="none">
-                  {waende.map((x, i) => (
-                    <path
-                      key={i}
-                      className={x.art}
-                      d={`M${x.von}L${x.bis}`}
-                      strokeWidth={schriftgroesse * (x.art === "aussen" ? 0.42 : x.art === "kalt" ? 0.34 : 0.16)}
-                    />
-                  ))}
-                </g>
-                {(zug || zieh?.art === "neu") && (
-                  <g
-                    className="gr-flucht"
-                    pointerEvents="none"
-                    strokeWidth={schriftgroesse * 0.12}
-                    strokeDasharray={`${schriftgroesse * 0.35} ${schriftgroesse * 0.3}`}
-                  >
-                    {flucht(0).map((x) => (
-                      <path key={`x${x}`} d={`M${x} ${sichtfeld.y}v${sichtfeld.h}`} />
-                    ))}
-                    {flucht(1).map((y) => (
-                      <path key={`y${y}`} d={`M${sichtfeld.x} ${y}h${sichtfeld.b}`} />
-                    ))}
-                  </g>
-                )}
-                {gewaehlt &&
-                  punkteVon(gewaehlt).map((anfang, i, punkte) => {
-                    const ende = punkte[(i + 1) % punkte.length];
-                    const laenge = Math.hypot(ende[0] - anfang[0], ende[1] - anfang[1]) || 1;
-                    const mitte: Punkt = [(anfang[0] + ende[0]) / 2, (anfang[1] + ende[1]) / 2];
-                    const normaleX = (ende[1] - anfang[1]) / laenge;
-                    const normaleY = (anfang[0] - ende[0]) / laenge;
-                    const richtungssinn = innen([mitte[0] + normaleX * 0.02, mitte[1] + normaleY * 0.02], punkte)
-                      ? -1
-                      : 1;
-                    return (
-                      <text
-                        key={`t${i}`}
-                        className="gr-mass"
-                        x={mitte[0] + normaleX * richtungssinn * schriftgroesse * 2}
-                        y={mitte[1] + normaleY * richtungssinn * schriftgroesse * 1.1}
-                        dy={schriftgroesse * 0.45}
-                        fontSize={schriftgroesse * 1.25}
-                        strokeWidth={schriftgroesse * 0.4}
-                        textAnchor="middle"
-                        pointerEvents="none"
-                      >
-                        {zahlText(seite(punkte, i), 2)}
-                      </text>
-                    );
-                  })}
-                {gewaehlt &&
-                  punkteVon(gewaehlt).map((punkt, i) => (
-                    <g
-                      key={`e${i}`}
-                      className="gr-ecke"
-                      onPointerDown={(e) => {
-                        e.stopPropagation();
-                        beginne(e, gewaehlt, "ecke", i);
-                      }}
-                    >
-                      <circle cx={punkt[0]} cy={punkt[1]} r={schriftgroesse * 1.8} fill="transparent" />
-                      <circle
-                        cx={punkt[0]}
-                        cy={punkt[1]}
-                        r={schriftgroesse * 0.6}
-                        strokeWidth={schriftgroesse * 0.2}
-                        className="punkt"
-                      />
-                    </g>
-                  ))}
-                {gewaehlt &&
-                  !modus &&
-                  (() => {
-                    const punkte = punkteVon(gewaehlt);
-                    const umriss = rahmen([punkte])!;
-                    const punkt = mitteVon(punkte);
-                    const oben = umriss.y - schriftgroesse * 3.6 > sichtfeld.y + schriftgroesse * 1.4;
-                    const x = punkt[0];
-                    const y = oben
-                      ? umriss.y - schriftgroesse * 3.6
-                      : Math.min(
-                          umriss.y + umriss.h + schriftgroesse * 3.6,
-                          sichtfeld.y + sichtfeld.h - schriftgroesse * 1.4,
-                        );
-                    const griff = schriftgroesse * 0.75;
-                    return (
-                      <g
-                        className="gr-dreh"
-                        role="img"
-                        aria-label="Raum drehen"
-                        onPointerDown={(e) => {
-                          e.stopPropagation();
-                          beginne(e, gewaehlt, "dreh");
-                        }}
-                      >
-                        <circle cx={x} cy={y} r={schriftgroesse * 1.9} fill="transparent" />
-                        <circle
-                          cx={x}
-                          cy={y}
-                          r={schriftgroesse * 1.25}
-                          strokeWidth={schriftgroesse * 0.16}
-                          className="punkt"
-                        />
-                        <path
-                          d={`M${x + griff * 0.7} ${y - griff * 0.7}A${griff} ${griff} 0 1 0 ${x + griff} ${y + griff * 0.15}M${x + griff * 0.75} ${y - griff * 1.25}V${y - griff * 0.6}H${x + griff * 0.1}`}
-                          strokeWidth={schriftgroesse * 0.2}
-                          fill="none"
-                        />
-                        {zug?.art === "dreh" && (
-                          <text
-                            x={x - schriftgroesse * 1.8}
-                            y={y + schriftgroesse * 0.45}
-                            textAnchor="end"
-                            fontSize={schriftgroesse * 1.25}
-                            className="gr-mass"
-                            strokeWidth={schriftgroesse * 0.4}
-                          >
-                            {zahlText(winkelVon(punkte), 0)}°
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })()}
-                {(modus?.art === "bild" || modus?.art === "geschoss") &&
-                  unten.map((r) => (
-                    <polygon
-                      key={`b${r.raum}`}
-                      className="gr-unten stark"
-                      strokeWidth={schriftgroesse * 0.25}
-                      strokeDasharray={`${schriftgroesse * 0.8} ${schriftgroesse * 0.4}`}
-                      points={r.punkte.join(" ")}
-                    />
-                  ))}
-                {zieh?.art === "neu" &&
-                  (() => {
-                    const punkte = eckig(zieh);
-                    const schild = schildPlatz(punkte);
-                    return (
-                      <g pointerEvents="none">
-                        <polygon className="gr-raum an" strokeWidth={schriftgroesse * 0.3} points={punkte.join(" ")} />
-                        {seite(punkte, 0) > 0.3 && (
-                          <text x={schild.x} y={schild.y} fontSize={schriftgroesse * 1.4} textAnchor="middle">
-                            {zahlText(seite(punkte, 0), 2)} × {zahlText(seite(punkte, 1), 2)} m
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })()}
-                {modus?.art === "mass" && (
-                  <g className="gr-strecke" pointerEvents="none">
-                    {modus.p.length === 2 && (
-                      <path d={`M${modus.p[0]}L${modus.p[1]}`} strokeWidth={schriftgroesse * 0.25} />
-                    )}
-                    {modus.p.map((q, i) => (
-                      <g key={i}>
-                        <circle cx={q[0]} cy={q[1]} r={schriftgroesse * 1.3} strokeWidth={schriftgroesse * 0.25} />
-                        <path
-                          d={`M${q[0] - schriftgroesse * 0.7} ${q[1]}h${schriftgroesse * 1.4}M${q[0]} ${q[1] - schriftgroesse * 0.7}v${schriftgroesse * 1.4}`}
-                          strokeWidth={schriftgroesse * 0.12}
-                        />
-                      </g>
-                    ))}
-                  </g>
-                )}
-              </svg>
-              <svg
-                viewBox="-20 -20 40 40"
-                className="gr-nord"
-                role="img"
-                aria-label={`Norden liegt bei ${zahlText(plan.nord, 0)} Grad`}
-              >
-                <g transform={`rotate(${plan.nord})`}>
-                  <path d="M0-9 6 11 0 7-6 11Z" />
-                  <text y={-11} textAnchor="middle" fontSize={9} transform={`rotate(${-plan.nord} 0 -14)`}>
-                    N
-                  </text>
-                </g>
-              </svg>
+              <Zeichenflaeche
+                svg={svg}
+                sichtfeld={sichtfeld}
+                modus={modus}
+                zoom={zoom}
+                bildJetzt={bildJetzt}
+                blass={blass}
+                geschoss={geschoss}
+                hebeAn={hebeAn}
+                fuehre={fuehre}
+                lasse={lasse}
+                schriftgroesse={schriftgroesse}
+                unten={unten}
+                hier={hier}
+                wahl={wahl}
+                punkteVon={punkteVon}
+                anlage={anlage}
+                name={name}
+                setWahl={setWahl}
+                setzePunkte={setzePunkte}
+                beginne={beginne}
+                waende={waende}
+                zug={zug}
+                zieh={zieh}
+                flucht={flucht}
+                gewaehlt={gewaehlt}
+              />
+              <Nordpfeil plan={plan} />
             </div>
-            {hier.length > 0 && (
-              <ul className="gr-legende" aria-label="Farben der Wände">
-                <li>
-                  <i className="aussen" />
-                  Außenwand
-                </li>
-                {hier.length > 1 && (
-                  <li>
-                    <i className="innen" />
-                    zwischen beheizten Räumen
-                  </li>
-                )}
-                {waende.some((x) => x.art === "kalt") && (
-                  <li>
-                    <i className="kalt" />
-                    zu unbeheiztem Raum
-                  </li>
-                )}
-              </ul>
-            )}
+            {hier.length > 0 && <Wandlegende hier={hier} waende={waende} />}
             {!modus && fehlt.length > 0 && (
               <div className="ui-reihe ui-abstand" role="group" aria-label="Raum in den Plan setzen">
                 {fehlt.map((teil) => (
@@ -1256,103 +764,27 @@ export function GrundrissKarte({
               </div>
             )}
             {!modus && (
-              <div className="ui-reihe ui-abstand">
-                <input
-                  className="ui-eingabe"
-                  style={{ flex: "1 1 160px", maxWidth: 260 }}
-                  aria-label="Name des neuen Raums"
-                  placeholder="Neuer Raum, zum Beispiel Küche"
-                  value={neuName}
-                  onChange={(e) => setNeuName(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="ui-btn"
-                  disabled={!neuName.trim()}
-                  onClick={() => {
-                    const bezeichnung = neuName.trim().slice(0, 60);
-                    const teil = raeume.find((t) => t.name.toLowerCase() === bezeichnung.toLowerCase());
-                    if (teil && !ohneGeschoss.includes(teil)) {
-                      return melde({ ok: false, text: `„${teil.name}“ gibt es schon.` });
-                    }
-                    if (teil) stand.setze((x) => aendere(x, teil.id, { werte: { ...teil.werte, geschoss } }));
-                    setNeuName("");
-                    setWahl(null);
-                    setModus({ art: "neu", raum: teil?.id ?? null, name: teil?.name ?? bezeichnung });
-                  }}
-                >
-                  Einzeichnen
-                </button>
-              </div>
+              <NeuerRaum
+                neuName={neuName}
+                setNeuName={setNeuName}
+                raeume={raeume}
+                ohneGeschoss={ohneGeschoss}
+                melde={melde}
+                stand={stand}
+                geschoss={geschoss}
+                setWahl={setWahl}
+                setModus={setModus}
+              />
             )}
             {modus ? null : gewaehlt ? (
-              <div className="an-heizflaeche">
-                <div className="ui-wahlzeile">
-                  <b>
-                    {name(gewaehlt.raum)}
-                    <span className="ui-neben">
-                      , {zahlText(flaecheVon(gewaehlt.punkte), 1)} m²
-                      {(() => {
-                        const t = anlage.teile.find((x) => x.id === gewaehlt.raum)?.werte.flaeche;
-                        return typeof t === "number" ? `, eingetragen ${zahlText(t, 1)} m²` : "";
-                      })()}
-                    </span>
-                  </b>
-                  <div className="ui-reihe">
-                    <button type="button" className="ui-btn" onClick={() => setzePunkte(drehe(gewaehlt.punkte, 90))}>
-                      Um 90° drehen
-                    </button>
-                    <button
-                      type="button"
-                      className="ui-btn"
-                      onClick={() => {
-                        setzePunkte(null);
-                        setWahl(null);
-                      }}
-                    >
-                      Aus dem Plan nehmen
-                    </button>
-                  </div>
-                </div>
-                <NameFeld
-                  key={gewaehlt.raum + name(gewaehlt.raum)}
-                  wert={name(gewaehlt.raum)}
-                  onFertig={(n) => benenne(gewaehlt.raum, n)}
-                />
-                <div className="gr-name">
-                  <FertigFeld
-                    label="Winkel im Plan"
-                    einheit="°"
-                    min={-360}
-                    max={360}
-                    hinweis="für schräg stehende Gebäudeteile, zum Beispiel eine Garage. Oder ziehe am runden Pfeil"
-                    wert={winkelVon(gewaehlt.punkte)}
-                    onFertig={(x) => setzePunkte(drehe(gewaehlt.punkte, x - winkelVon(gewaehlt.punkte)))}
-                  />
-                </div>
-                <div className="gr-seiten">
-                  {gewaehlt.punkte.map((_, i) => (
-                    <div key={i}>
-                      <FertigFeld
-                        einheit="m"
-                        min={0.2}
-                        max={100}
-                        label={`Wand ${i + 1}, ${lage(gewaehlt.punkte, i)}`}
-                        wert={seite(gewaehlt.punkte, i)}
-                        onFertig={(x) => setzePunkte(setzeSeite(gewaehlt.punkte, i, x))}
-                      />
-                      <button
-                        type="button"
-                        className="ui-btn"
-                        aria-label={`Wand ${i + 1} teilen`}
-                        onClick={() => setzePunkte(teileSeite(gewaehlt.punkte, i))}
-                      >
-                        Teilen
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <RaumMasse
+                name={name}
+                gewaehlt={gewaehlt}
+                anlage={anlage}
+                setzePunkte={setzePunkte}
+                setWahl={setWahl}
+                benenne={benenne}
+              />
             ) : (
               hier.length > 0 && (
                 <p className="ui-neben ui-abstand">
@@ -1387,130 +819,18 @@ export function GrundrissKarte({
         )}
       </Karte>
       {ergebnis.length > 0 && (
-        <Karte
-          titel="Außenflächen aus dem Grundriss"
-          info={
-            <p>
-              So liest FLUX den Plan. Fehlt eine Wand oder ist eine zu viel, liegen zwei Räume zu weit auseinander: Bis
-              45 cm Abstand gelten sie als Nachbarn. Beim geneigten Dach zählt hier die Grundfläche, mit eingetragener
-              Neigung rechnet FLUX beim Übernehmen um.
-            </p>
-          }
-        >
-          {schief.map(([unten, oben]) => (
-            <Hinweisbox key={unten + oben}>
-              {wertText(FELD, unten)} und {wertText(FELD, oben)} liegen im Plan nicht übereinander. Böden und Decken
-              stimmen dann nicht, zum Beispiel steht „Erdreich“ statt Keller.{" "}
-              <button
-                type="button"
-                className="ui-btn"
-                onClick={() => {
-                  setGeschoss(unten === "keller" ? unten : oben);
-                  setWahl(null);
-                  setModus({ art: "geschoss" });
-                  setZoom(1);
-                  svg.current?.scrollIntoView({ block: "center", behavior: "smooth" });
-                }}
-              >
-                Ausrichten
-              </button>
-            </Hinweisbox>
-          ))}
-          {ergebnis.map((ergebnis) => (
-            <Klappzeile
-              key={ergebnis.raum}
-              name={name(ergebnis.raum)}
-              neben={
-                ergebnis.flaechen.length
-                  ? `${ergebnis.flaechen.length} ${ergebnis.flaechen.length === 1 ? "Fläche" : "Flächen"}`
-                  : "keine Außenflächen"
-              }
-              wert={`${zahlText(ergebnis.m2, 1)} m²`}
-            >
-              <ul className="gr-liste">
-                {ergebnis.flaechen.map((x, i) => (
-                  <li key={i}>
-                    <span>{text(x)}</span>
-                    <span>{x.laenge != null ? `${zahlText(x.laenge, 2)} m` : `${zahlText(x.m2!, 1)} m²`}</span>
-                  </li>
-                ))}
-              </ul>
-            </Klappzeile>
-          ))}
-          <button type="button" className="ui-btn haupt ui-abstand" onClick={fertig}>
-            Bei den Räumen übernehmen
-          </button>
-        </Karte>
+        <AussenflaechenKarte
+          schief={schief}
+          setGeschoss={setGeschoss}
+          setWahl={setWahl}
+          setModus={setModus}
+          setZoom={setZoom}
+          svg={svg}
+          ergebnis={ergebnis}
+          name={name}
+          fertig={fertig}
+        />
       )}
     </>
   );
-}
-
-// Umbenennen erst am Ende der Eingabe, sonst entstünde für jeden Buchstaben ein neuer Name.
-function NameFeld({ wert, onFertig }: { wert: string; onFertig: (n: string) => void }) {
-  const [neu, setNeu] = useState(wert);
-  return (
-    <div className="gr-name">
-      <Feld label="Name des Raums">
-        <input
-          className="ui-eingabe"
-          value={neu}
-          onChange={(e) => setNeu(e.target.value)}
-          onBlur={() => {
-            if (neu.trim()) {
-              onFertig(neu);
-            } else {
-              setNeu(wert);
-            }
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
-          }}
-        />
-      </Feld>
-    </div>
-  );
-}
-
-// Erst am Ende der Eingabe übernehmen, sonst springt der Raum bei jeder Ziffer.
-function FertigFeld({
-  wert,
-  onFertig,
-  ...feldangaben
-}: {
-  label: string;
-  einheit: string;
-  min: number;
-  max: number;
-  hinweis?: string;
-  wert: number;
-  onFertig: (x: number) => void;
-}) {
-  const [neu, setNeu] = useState<number | null>(null);
-  const fertig = () => {
-    if (neu != null && neu !== wert) onFertig(neu);
-    setNeu(null);
-  };
-
-  return (
-    <div
-      onBlur={fertig}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") (e.target as HTMLElement).blur();
-      }}
-    >
-      <ZahlFeld {...feldangaben} wert={neu ?? wert} onChange={(x) => setNeu(x === "" ? null : x)} />
-    </div>
-  );
-}
-
-// Wo liegt die Wand im Plan? Unabhängig von der Himmelsrichtung, damit man sie im Bild findet.
-function lage(p: Punkt[], i: number): string {
-  const r = rahmen([p])!;
-  const a = p[i];
-  const b = p[(i + 1) % p.length];
-  const mx = (a[0] + b[0]) / 2 - r.x - r.b / 2;
-  const my = (a[1] + b[1]) / 2 - r.y - r.h / 2;
-  const quer = Math.abs(a[1] - b[1]) < Math.abs(a[0] - b[0]);
-  return quer ? (my < 0 ? "oben" : "unten") : mx < 0 ? "links" : "rechts";
 }
