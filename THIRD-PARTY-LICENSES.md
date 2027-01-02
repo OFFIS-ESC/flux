@@ -39,6 +39,8 @@ zieht keine zusätzliche Drittanbieter-Abhängigkeit nach.
 | @fontsource-variable/inter (Schrift Inter) | OFL-1.1 | https://github.com/rsms/inter |
 | leaflet | BSD-2-Clause | https://github.com/Leaflet/Leaflet |
 | pdfjs-dist | Apache-2.0 | https://github.com/mozilla/pdf.js |
+| OpenJPEG (in pdfjs-dist, liest JPEG 2000) | BSD-2-Clause | https://github.com/uclouvain/openjpeg |
+| PDFium (in pdfjs-dist, liest JBIG2 und CCITT) | BSD-3-Clause, Apache-2.0 | https://pdfium.googlesource.com/pdfium |
 | vite | MIT | https://github.com/vitejs/vite |
 | @vitejs/plugin-react | MIT | https://github.com/vitejs/vite-plugin-react |
 | typescript | Apache-2.0 | https://github.com/microsoft/TypeScript |

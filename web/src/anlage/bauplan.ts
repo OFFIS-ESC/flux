@@ -25,13 +25,27 @@ function alsBild(quelle: CanvasImageSource, breite: number, hoehe: number): Gele
 }
 
 // Das Lesen von PDF-Dateien wird erst geladen, wenn jemand eine auswählt.
-async function ladePdf(f: File) {
-  const [pdf, arbeiter] = await Promise.all([
+async function ladePdf(datei: File) {
+  const [pdf, arbeiter, fax, jpeg2000] = await Promise.all([
     import("pdfjs-dist/legacy/build/pdf.mjs"),
     import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url"),
+    import("pdfjs-dist/wasm/jbig2.wasm?url"),
+    import("pdfjs-dist/wasm/openjpeg.wasm?url"),
   ]);
   pdf.GlobalWorkerOptions.workerSrc = arbeiter.default;
-  return pdf.getDocument({ data: new Uint8Array(await f.arrayBuffer()), isEvalSupported: false }).promise;
+  // Scanner speichern Pläne oft als Fax (CCITT, JBIG2) oder JPEG 2000. PDF.js holt sich die Leser dafür einzeln nach,
+  // ohne sie bliebe ein solcher Scan weiß.
+  const bildleser: Record<string, string> = { "jbig2.wasm": fax.default, "openjpeg.wasm": jpeg2000.default };
+  class Bildleser {
+    async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
+      const adresse = bildleser[filename];
+      if (!adresse) throw new Error(`${filename} ist nicht dabei.`);
+      const antwort = await fetch(adresse);
+      if (!antwort.ok) throw new Error(`${filename} ließ sich nicht laden.`);
+      return new Uint8Array(await antwort.arrayBuffer());
+    }
+  }
+  return pdf.getDocument({ data: new Uint8Array(await datei.arrayBuffer()), BinaryDataFactory: Bildleser }).promise;
 }
 
 // Ist die gewählte Datei ein PDF?
@@ -53,10 +67,10 @@ export async function liesBauplan(
       const leinwand = document.createElement("canvas");
       leinwand.width = Math.round(ausschnitt.width);
       leinwand.height = Math.round(ausschnitt.height);
-      await seite.render({ canvasContext: leinwand.getContext("2d")!, viewport: ausschnitt }).promise;
+      await seite.render({ canvas: leinwand, viewport: ausschnitt }).promise;
       return alsBild(leinwand, leinwand.width, leinwand.height);
     } finally {
-      void dokument.destroy();
+      void dokument.loadingTask.destroy();
     }
   }
 
