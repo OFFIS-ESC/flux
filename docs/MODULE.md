@@ -497,13 +497,15 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Hilfe
 
-`web/src/hilfe`, 3 Dateien
+`web/src/hilfe`, 5 Dateien
 
 | Datei | Aufgabe |
 |---|---|
 | [HilfeApiPage.tsx](../web/src/hilfe/HilfeApiPage.tsx) | Übersicht der API-Endpunkte. Lesende sind anklickbar, ändernde nur aufgeführt, damit kein versehentlicher Aufruf etwas verändert. |
 | [HilfePages.tsx](../web/src/hilfe/HilfePages.tsx) | Hilfe: nur, was nicht schon auf den Seiten selbst steht. Jedes Thema lässt sich aufklappen und führt mit einem Verweis zur passenden Seite. |
 | [HilfeUeberPage.tsx](../web/src/hilfe/HilfeUeberPage.tsx) | "Über FLUX" – Autoren, Lizenz, Förderhinweise/Danksagung und Zitierung. Die Förderlogos liegen als Assets unter web/public/foerderung/ und werden unter /foerderung/&lt;datei>.png ausgeliefert. |
+| [apiAendern.ts](../web/src/hilfe/apiAendern.ts) | Beschreibung aller Adressen unter /api, die etwas ändern oder auslösen, für die Seite „API-Endpunkte“ und docs/API.md. Neue Adressen kommen hier dazu, das prüft server/test/hilfe.test.ts. |
+| [apiLesen.ts](../web/src/hilfe/apiLesen.ts) | Beschreibung aller lesenden Adressen unter /api, für die Seite „API-Endpunkte“ und docs/API.md. Neue Adressen kommen hier dazu, das prüft server/test/hilfe.test.ts. |
 
 ## Oberfläche: Mobilität
 
@@ -598,7 +600,7 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 
 ## Oberfläche: Gesamtansicht
 
-`web/src/start`, 8 Dateien
+`web/src/start`, 11 Dateien
 
 | Datei | Aufgabe |
 |---|---|
@@ -608,6 +610,9 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [KachelTeile.tsx](../web/src/start/KachelTeile.tsx) | Aufbau aller Kacheln der Übersicht: oben Symbol und Bedienelement, darunter Name und Zustand, zuletzt weitere Werte oder Regler. Ist etwas eingeschaltet, füllt sich das Symbol mit der Farbe der Kachel. |
 | [RunningRuleTiles.tsx](../web/src/start/RunningRuleTiles.tsx) | Generisches Kachel-System der Übersicht. Eine Kachel hat einen Typ und ein Ziel. Der Typ (rule, shelly, hue, klima, wp, scene, link, …) bestimmt Aussehen und Bedienung, das Ziel nennt die Regel, Quelle oder Seite. |
 | [Startseite.tsx](../web/src/start/Startseite.tsx) | Aufteilung der Gesamtansicht. Am Handy drei Seiten zum Wischen, in der Mitte die Stromflüsse. Am Rechner stehen die Kacheln links und rechts daneben, in schmalen Fenstern darunter. Das entscheidet allein die Breite, siehe ui.css (.st). |
+| [geraeteStaende.ts](../web/src/start/geraeteStaende.ts) | Holt den Stand aller Geräte, Regeln und Schalter für die Kacheln der Gesamtansicht. |
+| [kachelTypen.ts](../web/src/start/kachelTypen.ts) | Was die Kacheln der Gesamtansicht beschreibt: gespeicherte Angaben, Ordner, Regeln und Schalter. |
+| [kacheln.tsx](../web/src/start/kacheln.tsx) | So sieht jede Art von Kachel aus: eine Funktion je Gerät, Regel, Szene oder Link. Den Stand der Geräte und die Befehle bekommen sie als `umfeld` aus RunningRuleTiles.tsx. |
 | [positions.ts](../web/src/start/positions.ts) | Exakte Overlay-Positionen aus dem ESP32-CSS (Container = 800px breit). top/right in px, relativ zum .container. |
 | [startseiten.ts](../web/src/start/startseiten.ts) | Auf welcher Seite der Gesamtansicht steht eine Kachel oder ein Ordner, links oder rechts neben den Stromflüssen? Gespeichert ist das bei der Kachel und beim obersten Ordner. Was in einem Ordner liegt, gehört zu dessen Seite. |
 

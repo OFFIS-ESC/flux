@@ -117,7 +117,7 @@ lässt vorher `npm test` laufen.
 ### Tests
 
 `npm test` prüft alles, `npm run test:abdeckung` zeigt dazu, welche Stellen dabei nicht durchlaufen werden. Neue Adressen
-unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Jede braucht einen Eintrag in `web/src/hilfe/HilfeApiPage.tsx`, das prüft
+unter `/api/` prüft `test/schnittstellen.test.ts` von selbst mit. Jede braucht einen Eintrag in `apiLesen.ts` oder `apiAendern.ts` unter `web/src/hilfe`, das prüft
 `test/hilfe.test.ts`. Neue Tabellen und Spalten für Messwerte gehören in
 `server/src/betrieb/dataexport.ts`, sonst schlägt `test/datensicherung.test.ts` an. Geräte werden in den Tests nachgestellt, nie
 echte angesprochen. Wer einen Fehler behebt, legt einen Test dazu, der ohne die Korrektur scheitert.

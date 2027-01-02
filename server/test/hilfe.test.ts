@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { AENDERNDE_ADRESSEN } from "../../web/src/hilfe/apiAendern.js";
+import { LESENDE_ADRESSEN } from "../../web/src/hilfe/apiLesen.js";
 
 const dateien = (o: string): string[] =>
   readdirSync(o, { withFileTypes: true }).flatMap((e) =>
@@ -28,11 +30,10 @@ test("API-Hilfe: Jede Adresse ist beschrieben, und jede beschriebene gibt es", (
       ),
   );
 
-  const hilfe = new Set(
-    [
-      ...web.find((x) => x.f.endsWith("HilfeApiPage.tsx"))!.t.matchAll(/\{\s*(?:method: "(\w+)",\s*)?path: "([^"]+)"/g),
-    ].map((m) => `${m[1] ?? "GET"} ${gleich(m[2])}`),
-  );
+  const hilfe = new Set([
+    ...LESENDE_ADRESSEN.flatMap((g) => g.adressen.map((a) => `GET ${gleich(a.path)}`)),
+    ...AENDERNDE_ADRESSEN.flatMap((g) => g.adressen.map((a) => `${a.method} ${gleich(a.path)}`)),
+  ]);
 
   assert.ok(da.size > 300 && hilfe.size > 300);
   // eine Adresse je Vertragsart, im Code gemeinsam angelegt

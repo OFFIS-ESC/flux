@@ -7,6 +7,8 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { AENDERNDE_ADRESSEN } from "../../web/src/hilfe/apiAendern.js";
+import { LESENDE_ADRESSEN } from "../../web/src/hilfe/apiLesen.js";
 
 const WURZEL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const lies = (f: string) => readFileSync(path.join(WURZEL, f), "utf8");
@@ -147,61 +149,25 @@ export function module(): string {
   );
 }
 
-interface Endpunkt {
-  art: string;
-  pfad: string;
-  text: string;
-  param: string;
-}
-
-// Textangaben eines Objekts wie { path: "…", desc: "…" }.
-function texte(o: ts.ObjectLiteralExpression): Record<string, string> {
-  const werte: Record<string, string> = {};
-  for (const p of o.properties) {
-    if (ts.isPropertyAssignment(p) && ts.isStringLiteralLike(p.initializer)) {
-      werte[p.name.getText()] = p.initializer.text;
-    }
-  }
-
-  return werte;
-}
-
-// Alle Endpunkte unterhalb eines Knotens.
-function endpunkte(n: ts.Node): Endpunkt[] {
-  if (ts.isObjectLiteralExpression(n)) {
-    const { method, path: pfad, desc, params } = texte(n);
-    if (pfad) return [{ art: method ?? "GET", pfad, text: desc ?? "", param: params ?? "" }];
-  }
-  const gefunden: Endpunkt[] = [];
-  ts.forEachChild(n, (k) => void gefunden.push(...endpunkte(k)));
-  return gefunden;
-}
-
-// Die Gruppen <ApiGroup title="…"> und <WriteGroup title="…"> mit ihren Endpunkten.
-function apiGruppen(n: ts.Node): Array<{ titel: string; l: Endpunkt[] }> {
-  if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && /^(Api|Write)Group$/.test(n.tagName.getText())) {
-    const titel = n.attributes.properties.find((a) => ts.isJsxAttribute(a) && a.name.getText() === "title");
-    if (titel && ts.isJsxAttribute(titel) && titel.initializer && ts.isStringLiteral(titel.initializer)) {
-      return [{ titel: titel.initializer.text, l: endpunkte(n) }];
-    }
-  }
-
-  const gefunden: Array<{ titel: string; l: Endpunkt[] }> = [];
-  ts.forEachChild(n, (k) => void gefunden.push(...apiGruppen(k)));
-  return gefunden;
-}
-
-// Quelle ist die Seite „API-Endpunkte“ in FLUX. Dass sie vollständig ist, prüft test/hilfe.test.ts.
+// Quelle sind die Listen hinter der Seite „API-Endpunkte“. Dass sie vollständig sind, prüft test/hilfe.test.ts.
 export function api(): string {
-  const datei = "web/src/hilfe/HilfeApiPage.tsx";
-  const gruppen = apiGruppen(ts.createSourceFile(datei, lies(datei), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
-
-  const tabelle = (l: (typeof gruppen)[number]["l"]) =>
-    `| Adresse | Zweck |\n|---|---|\n${l.map((e) => `| \`${e.art} ${e.pfad}\` | ${zelle(e.text)}${e.param ? ` Parameter: \`${zelle(e.param)}\`` : ""} |`).join("\n")}\n`;
+  const gruppen = [
+    ...LESENDE_ADRESSEN.map((g) => ({
+      titel: g.titel,
+      zeilen: g.adressen.map((a) => {
+        const parameter = a.params ? ` Parameter: \`${zelle(a.params)}\`` : "";
+        return `| \`GET ${a.path}\` | ${zelle(a.desc)}${parameter} |`;
+      }),
+    })),
+    ...AENDERNDE_ADRESSEN.map((g) => ({
+      titel: g.titel,
+      zeilen: g.adressen.map((a) => `| \`${a.method} ${a.path}\` | ${zelle(a.desc)} |`),
+    })),
+  ];
   return (
     KOPF("Schnittstellen (API)") +
-    "Alle Antworten sind JSON, außer wo es anders dabeisteht. Mit eingeschaltetem Zugriffsschutz braucht jede Anfrage eine Anmeldung oder einen Schlüssel, siehe Handbuch. Für Regeln, die von außen ausgelöst werden, gibt es eine Anleitung unter Einstellungen, Automatisierung.\n\nNeue Adressen gehören in `web/src/hilfe/HilfeApiPage.tsx`, von dort kommen diese Tabellen.\n" +
-    gruppen.map((g) => `\n## ${g.titel}\n\n${tabelle(g.l)}`).join("")
+    "Alle Antworten sind JSON, außer wo es anders dabeisteht. Mit eingeschaltetem Zugriffsschutz braucht jede Anfrage eine Anmeldung oder einen Schlüssel, siehe Handbuch. Für Regeln, die von außen ausgelöst werden, gibt es eine Anleitung unter Einstellungen, Automatisierung.\n\nNeue Adressen gehören in `web/src/hilfe/apiLesen.ts` oder `web/src/hilfe/apiAendern.ts`, von dort kommen diese Tabellen.\n" +
+    gruppen.map((g) => `\n## ${g.titel}\n\n| Adresse | Zweck |\n|---|---|\n${g.zeilen.join("\n")}\n`).join("")
   );
 }
 

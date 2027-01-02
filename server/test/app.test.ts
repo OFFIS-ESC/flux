@@ -85,7 +85,7 @@ test("Außerhalb von Home Assistant gibt es weder Token noch Broker", async () =
 test("Die Oberfläche verwendet nur relative Adressen", () => {
   const src = new URL("../../web/src/", import.meta.url);
   const schlecht = readdirSync(src, { recursive: true, encoding: "utf8" })
-    .filter((f) => /\.tsx?$/.test(f) && !f.includes("HilfeApiPage"))
+    .filter((f) => /\.tsx?$/.test(f) && !/hilfe\/(HilfeApiPage|api(Lesen|Aendern))\./.test(f))
     .flatMap((f) =>
       readFileSync(new URL(f.replace(/\\/g, "/"), src), "utf8")
         .split("\n")

@@ -8,7 +8,7 @@ import { useState } from "react";
 import { buildItems } from "../rahmen/Menu";
 import { darfSeite } from "../rahmen/rechte";
 import { Dialog } from "./KachelTeile";
-import type { OverviewTile, RunningRule, SceneAction, SwitchableSrc } from "./RunningRuleTiles";
+import type { OverviewTile, RunningRule, SceneAction, SwitchableSrc } from "./kachelTypen";
 import { Umschalter, Symbol } from "../ui/Bausteine";
 import { Formular, TextFeld, WahlFeld } from "../ui/Formular";
 

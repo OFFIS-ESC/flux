@@ -42,7 +42,7 @@ Hat ein Wert eine neue Bedeutung, kommt sie als `Zweck` in `server/src/quellen/s
 ## Eine Schnittstelle
 
 1. Route in der passenden Datei unter `server/src/routen` anlegen. Eine neue Datei dort in `server/src/index.ts` einbinden.
-2. In `web/src/hilfe/HilfeApiPage.tsx` beschreiben, als lesend oder ändernd.
+2. Beschreiben: lesende in `web/src/hilfe/apiLesen.ts`, ändernde in `web/src/hilfe/apiAendern.ts`.
 3. Zugriff: Ohne weiteren Eintrag dürfen nur Verwalter. Für „Ansehen“ kommt sie in `LESEN`, für „Bedienen“ in `BEDIENEN` (`server/src/nutzer/rechte.ts`). Vorher prüfen, dass die Antwort keine Zugangsdaten, Adressen oder persönlichen Angaben enthält.
 4. Antworten sind JSON mit `ok`. Bei Fehlern `{ ok: false, error }` mit einem Satz, der dem Nutzer hilft.
 
