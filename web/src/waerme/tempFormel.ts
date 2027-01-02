@@ -100,13 +100,13 @@ export function evalTempFormel(src: string, vars: Record<string, number>): numbe
   function parseFactor(): number | null {
     const zeichen = peek();
     if (!zeichen) return null;
-    if (zeichen.t === "op" && (zeichen as any).v === "-") {
+    if (zeichen.t === "op" && zeichen.v === "-") {
       eat();
       const f = parseFactor();
       return f == null ? null : -f;
     }
 
-    if (zeichen.t === "op" && (zeichen as any).v === "+") {
+    if (zeichen.t === "op" && zeichen.v === "+") {
       eat();
       return parseFactor();
     }
@@ -120,11 +120,11 @@ export function evalTempFormel(src: string, vars: Record<string, number>): numbe
 
     if (zeichen.t === "num") {
       eat();
-      return (zeichen as any).v;
+      return zeichen.v;
     }
     if (zeichen.t === "var") {
       eat();
-      const name = (zeichen as any).v as string;
+      const name = zeichen.v as string;
       if (name in vars && Number.isFinite(vars[name])) return vars[name];
       return null; // unbekannte Variable
     }

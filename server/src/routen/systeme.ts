@@ -4,6 +4,7 @@
 // Schnittstellen zu anderen Hauszentralen: Home Assistant, ioBroker und openHAB. Passwörter und Token
 // werden nie zurückgegeben.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { fluxRaum } from "../gemeinsam/anlage/modell.js";
 import { ladeAnlage } from "../anlage/stand.js";
 import { Router, type Request, type Response } from "express";
@@ -300,8 +301,8 @@ router.post("/api/systeme/:art/pruefen", async (req, res) => {
     weit = true;
     if (senden) await AUSGANG[art].pruefe(zugangsdaten);
     res.json({ ok: true });
-  } catch (e: any) {
-    const u = weit ? AUSGANG[art].erklaere(e?.message ?? String(e)) : erklaere(e, { url: zugangsdaten.adresse });
+  } catch (e) {
+    const u = weit ? AUSGANG[art].erklaere(meldungVon(e)) : erklaere(e, { url: zugangsdaten.adresse });
     res.json({ ok: false, error: u.text, tun: u.tun, technisch: u.technisch });
   }
 });

@@ -9,6 +9,7 @@
 // Geschaltet werden nur Schalter, Licht, Lüfter und Hilfsschalter, die eine Quelle
 // ausdrücklich nennt. Schlösser, Alarmanlagen und Tore bleiben außen vor.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { erkenne, felderFuer, hinweisFuer, ROLLE, kesselZweck } from "./geraetearten.js";
 import { ALS_APP, DEMO } from "../config.js";
 import { APP_WS, appToken } from "./app.js";
@@ -103,7 +104,7 @@ class Verbindung {
   registerAm = 0;
   private ws: WebSocket | null = null;
   private nr = 0;
-  private offen = new Map<number, { ok: (v: any) => void; nein: (e: Error) => void; t: NodeJS.Timeout }>();
+  private offen = new Map<number, { ok: (v: unknown) => void; nein: (e: Error) => void; t: NodeJS.Timeout }>();
   private lebt: NodeJS.Timeout | null = null;
   constructor(
     private url: string,
@@ -165,8 +166,8 @@ class Verbindung {
             clearTimeout(wecker);
             this.puls();
             ok();
-          } catch (x: any) {
-            aus(x?.message ?? String(x));
+          } catch (x) {
+            aus(meldungVon(x));
             this.schliesse();
           }
 
@@ -764,8 +765,8 @@ export async function pruefeEingang(
   try {
     await probeverbindung.verbinde();
     return { ok: true };
-  } catch (e: any) {
-    const u = erklaereWs(e?.message ?? String(e));
+  } catch (e) {
+    const u = erklaereWs(meldungVon(e));
     return { ok: false, error: u.text, tun: u.tun, technisch: u.technisch };
   } finally {
     probeverbindung.schliesse();

@@ -9,6 +9,7 @@
 //             jemand ohne Bestätigung (ack) schreibt.
 //   openHAB   Items FLUX_<Gerät>_<Wert>, je Gerät eine Gruppe. Befehle kommen über den Ereignisstrom.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { DEMO } from "../config.js";
 import * as db from "../db.js";
 import { erklaere, type Erklaerung } from "../betrieb/fehlertexte.js";
@@ -185,8 +186,8 @@ class Ausgang {
           this.fehler = null;
           behoben(`systemaus_${this.art}`);
         }
-      } catch (e: any) {
-        if (nummer === this.nr) this.scheitert(e?.message ?? String(e));
+      } catch (e) {
+        if (nummer === this.nr) this.scheitert(meldungVon(e));
       } finally {
         this.laeuft = false;
       }
@@ -496,7 +497,7 @@ class Ausgang {
         if (!antwort.ok || !antwort.body) throw new Error(`HTTP ${antwort.status}`);
         let rest = "";
         const lesen = new TextDecoder();
-        for await (const teil of antwort.body as any) {
+        for await (const teil of antwort.body) {
           rest += lesen.decode(teil, { stream: true });
           const z2 = rest.split("\n");
           rest = z2.pop()!.slice(-100_000);
@@ -544,8 +545,8 @@ class Ausgang {
         await this.entferne(zugangsdaten, x);
       db.setSettingRaw(`systemBekannt_${this.art}`, "[]");
       return { ok: true };
-    } catch (e: any) {
-      const u = this.erklaere(e?.message ?? String(e));
+    } catch (e) {
+      const u = this.erklaere(meldungVon(e));
       this.starte();
       return { ok: false, error: `${u.text} ${u.tun ?? ""}`.trim() };
     }

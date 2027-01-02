@@ -3,6 +3,7 @@
 
 // Schnittstellen für Batteriespeicher.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import * as db from "../db.js";
 import {
@@ -70,7 +71,7 @@ router.get("/api/acspeicher/status", async (_req, res) => {
         // dessen Schalter in die Kachel des Hauptspeichers einweben. Geschaltet
         // wird dann der verlinkte Speicher (switchSourceId), nicht der Haupt-
         // speicher.
-        const linked = allSources.find((s) => s.id === src.powerSourceId) as any;
+        const linked = allSources.find((s) => s.id === src.powerSourceId);
         if (linked?.switchable) {
           switchable = true;
           switchSourceId = linked.id;
@@ -130,8 +131,7 @@ router.get("/api/acspeicher/status", async (_req, res) => {
         const last = getLastRead(src.id);
         // Zendure-Speicher (acModel "zendure" mit appKey+Serial) sind über MQTT
         // steuerbar; sonst reines Monitoring.
-        const isZendure =
-          (src as any).acModel === "zendure" && (src as any).zendureAppKey && (src as any).zendureSerial;
+        const isZendure = src.acModel === "zendure" && src.zendureAppKey && src.zendureSerial;
         return {
           ...base,
           online: last != null,
@@ -140,8 +140,8 @@ router.get("/api/acspeicher/status", async (_req, res) => {
           fields: last?.display ?? [],
           values: last?.values ?? {},
         };
-      } catch (e: any) {
-        return { ...base, online: false, error: e?.message ?? String(e) };
+      } catch (e) {
+        return { ...base, online: false, error: meldungVon(e) };
       }
     }),
   );
@@ -308,7 +308,7 @@ router.get("/api/speicherverluste", (req, res) => {
       .sort((a, b) => a.periode.localeCompare(b.periode));
   };
 
-  const speicher: any[] = [];
+  const speicher: unknown[] = [];
   // Reihenfolge wie im oberen Teil der Seite: zuerst alle AC-Speicher, dann alle
   // DC-Speicher. Daher zwei getrennte Durchläufe statt gemischter Quellenordnung.
   const acSources = allSources.filter((s) => s.role === "acBattery" && s.enabled !== false && !s.subordinateOf);
@@ -395,8 +395,8 @@ router.post("/api/acspeicher/modbus/force", async (req, res) => {
     );
 
     res.json({ ok: true });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -422,8 +422,8 @@ router.post("/api/acspeicher/modbus/backup", async (req, res) => {
     );
     db.addLog(db.LOG_LEVELS.info, "acspeicher", `Modbus Backup ${einschalten ? "an" : "aus"} an ${src.label}`);
     res.json({ ok: true });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -467,15 +467,15 @@ router.get("/api/acspeicher/modbus/control-status", async (req, res) => {
       chargeToSoc: ctrl?.chargeToSoc ?? null,
       backup: ctrl?.backup ?? null,
     });
-  } catch (e: any) {
-    res.status(200).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(200).json({ ok: false, error: meldungVon(e) });
   }
 });
 
 // Zendure-Ansteuerung (MQTT): Laden/Entladen/Ruhe mit Leistung.
 router.post("/api/acspeicher/zendure/mode", async (req, res) => {
   const sourceId = req.body?.sourceId as string;
-  const src = getSources().find((s) => s.id === sourceId && s.role === "acBattery") as any;
+  const src = getSources().find((s) => s.id === sourceId && s.role === "acBattery");
   if (!src || src.acModel !== "zendure") {
     return res.status(400).json({ ok: false, error: "kein Zendure-AC-Speicher mit dieser ID" });
   }
@@ -493,8 +493,8 @@ router.post("/api/acspeicher/zendure/mode", async (req, res) => {
     await setZendureMode(src, mode, powerW, (m) => db.addLog(db.LOG_LEVELS.info, "zendure", m));
     db.addLog(db.LOG_LEVELS.info, "acspeicher", `Zendure ${mode}${powerW ? ` ${powerW} W` : ""} an ${src.label}`);
     res.json({ ok: true });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -507,8 +507,8 @@ router.get("/api/marstek/status", async (_req, res) => {
     const structured = marstekStructured(reading);
     if (mode?.mode && !structured.mode) structured.mode = mode.mode;
     res.json({ configured: true, sourceId: marstek.src.id, label: marstek.src.label, ...structured });
-  } catch (e: any) {
-    res.json({ configured: true, online: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.json({ configured: true, online: false, error: meldungVon(e) });
   }
 });
 
@@ -537,8 +537,8 @@ router.post("/api/marstek/mode", async (req, res) => {
     );
 
     res.json(result);
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -546,7 +546,7 @@ router.post("/api/marstek/mode", async (req, res) => {
 // die den Speicher direkt laden/entladen sollen).
 router.get("/api/acspeicher/modbus-list", (_req, res) => {
   const list = getSources()
-    .filter((s: any) => s.role === "acBattery" && s.connection === "modbus")
+    .filter((s) => s.role === "acBattery" && s.connection === "modbus")
     .map((s) => ({ id: s.id, label: s.label }));
   res.json(list);
 });

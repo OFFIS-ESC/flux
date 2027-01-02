@@ -449,7 +449,7 @@ export function Felder({
 
   const lade = async () => {
     setSuche("laeuft");
-    const ergebnis = (await sende("api/sources/werte", { url: quelle.url })) as any;
+    const ergebnis = await sende("api/sources/werte", { url: quelle.url });
     setGefunden(ergebnis.ok ? ergebnis.werte : null);
     setSuche(
       ergebnis.ok
@@ -750,7 +750,7 @@ export function Dienststatus({ quelle, geaendert }: { quelle: Quelle; geaendert:
   const lauf = async (pfad: string, body: unknown, text: (j: any) => string) => {
     setBusy(true);
     setRueckmeldung(null);
-    const j = (await sende(pfad, body)) as any;
+    const j = await sende(pfad, body);
     setRueckmeldung(j.ok ? { ok: true, text: text(j) } : { ok: false, text: j.error });
     setBusy(false);
     setAuffrischung((x) => x + 1);

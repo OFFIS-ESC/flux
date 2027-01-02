@@ -6,10 +6,16 @@
 
 import { Hinweisbox, Karte, Kennzahl, Kennzahlen, Klappzeile, Punkt } from "../ui/Bausteine";
 import { isoLokal } from "../ui/zeitraum";
+import type {
+  BonusBilanz,
+  GuthabenBilanz,
+  Ladestopp,
+  Planergebnis,
+} from "../../../server/src/gemeinsam/ladeplaner/plan";
 import { cent, dlang, dtag, eur, kw } from "./ladeplanerDaten";
 
 interface Props {
-  ergebnis: any;
+  ergebnis: Planergebnis | null;
   rechnet: boolean;
   fehler: string;
   farbe: (id: string) => string;
@@ -34,12 +40,12 @@ const Anteile = ({ w }: { w: number[] }) => {
   );
 };
 
-const guthaben = (z: any) =>
+const guthaben = (z: GuthabenBilanz | BonusBilanz) =>
   [`${eur(z.used)} eingesetzt`, z.lost > 0.005 && `${eur(z.lost)} verfällt`, z.keep > 0.005 && `${eur(z.keep)} übrig`]
     .filter(Boolean)
     .join(", ");
 
-function Stopp({ ladestopp, farbe }: { ladestopp: any; farbe: string }) {
+function Stopp({ ladestopp, farbe }: { ladestopp: Ladestopp; farbe: string }) {
   return (
     <div className="lp-stopp">
       <div className="lp-stopp-kopf">
@@ -53,7 +59,7 @@ function Stopp({ ladestopp, farbe }: { ladestopp: any; farbe: string }) {
         </span>
       </div>
       <ul className="ui-punkte ui-neben">
-        {ladestopp.sessions.map((s: any, i: number) => (
+        {ladestopp.sessions.map((s, i) => (
           <li key={i}>
             {ladestopp.fixed ? "geladen: " : ""}
             {kw(s.kwh)} zu {cent(ladestopp.pr)}
@@ -63,8 +69,8 @@ function Stopp({ ladestopp, farbe }: { ladestopp: any; farbe: string }) {
               : ""}
           </li>
         ))}
-        {(ladestopp.abo ?? []).length > 0 && <li>mit Abo {ladestopp.abo.map((z: any) => z.sb.name).join(", ")}</li>}
-        {ladestopp.rew.map((z: any, i: number) => (
+        {(ladestopp.abo ?? []).length > 0 && <li>mit Abo {ladestopp.abo!.map((z) => z.sb.name).join(", ")}</li>}
+        {ladestopp.rew.map((z, i) => (
           <li key={`r${i}`}>
             {z.a.name} einsetzen: −{eur(z.u)}
           </li>
@@ -74,7 +80,7 @@ function Stopp({ ladestopp, farbe }: { ladestopp: any; farbe: string }) {
             Cashback {cent(ladestopp.cb / ladestopp.x)} je kWh: −{eur(ladestopp.cb)}, wird ausgezahlt
           </li>
         )}
-        {ladestopp.crs.map((z: any, i: number) => (
+        {ladestopp.crs.map((z, i) => (
           <li key={`c${i}`}>
             {z.c.kind === "voucher" ? `${z.k} × Gutschein über ${eur(+z.c.value)}` : z.c.name} einsetzen: −{eur(z.u)}
           </li>
@@ -116,9 +122,9 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
   const rest = alle.reduce((s, c) => s + c.keep, 0);
   const weg = alle.reduce((s, c) => s + c.lost, 0);
   const heute = isoLokal();
-  const kauf = ergebnis.credits.filter((z: any) => z.kauf && z.price > 0);
+  const kauf = ergebnis.credits.filter((z) => z.kauf && z.price > 0);
   const abos = ergebnis.subRows ?? [];
-  const naechster = ergebnis.days.find((t: any) => !t.done && t.d.date >= heute)?.d.id;
+  const naechster = ergebnis.days.find((t) => !t.done && t.d.date >= heute)?.d.id;
   return (
     <div className="ui-stapel" aria-busy={rechnet} style={rechnet ? { opacity: 0.6 } : undefined}>
       <Karte
@@ -152,8 +158,8 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
         {(ergebnis.warn ?? []).length > 0 && <Hinweisbox>{ergebnis.warn.join(" ")}</Hinweisbox>}
       </Karte>
       <Karte titel="Ladeplan">
-        {ergebnis.days.map((tag: any) => {
-          const offen = tag.legs.some((l: any) => !l.fixed);
+        {ergebnis.days.map((tag) => {
+          const offen = tag.legs.some((l) => !l.fixed);
           return (
             <Klappzeile
               key={`${tag.d.id}${tag.d.id === naechster}`}
@@ -165,7 +171,7 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
                 <>
                   {kw(tag.d.e)}
                   {tag.done ? ", erledigt" : tag.partial ? ", teilweise erledigt" : ""}:{" "}
-                  {tag.legs.map((l: any, i: number) => (
+                  {tag.legs.map((l, i) => (
                     <span key={i} style={{ whiteSpace: "nowrap" }}>
                       {i > 0 && ", "}
                       {l.sessions.length > 1 ? `${l.sessions.length} × ` : ""}
@@ -175,7 +181,7 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
                 </>
               }
             >
-              {(tag.subs ?? []).map((abo: any, i: number) => (
+              {(tag.subs ?? []).map((abo, i) => (
                 <div key={i} className="lp-stopp">
                   <div className="lp-stopp-kopf">
                     <strong>
@@ -189,7 +195,7 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
                   </div>
                 </div>
               ))}
-              {tag.legs.map((l: any, i: number) => (
+              {tag.legs.map((l, i) => (
                 <Stopp key={i} ladestopp={l} farbe={farbe(l.p.id)} />
               ))}
               {offen && tag.d.date <= heute && (
@@ -209,7 +215,7 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
       </Karte>
       {(abos.length > 0 || kauf.length > 0) && (
         <Karte titel="Empfehlungen">
-          {abos.map((abo: any, i: number) =>
+          {abos.map((abo, i) =>
             abo.terms.length === 0 ? (
               <Klappzeile
                 key={i}
@@ -218,7 +224,7 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
                 neben="lohnt sich im geplanten Zeitraum nicht"
               />
             ) : (
-              abo.terms.map((t: any, k: number) => (
+              abo.terms.map((t, k) => (
                 <Klappzeile
                   key={`${i}-${k}`}
                   punkt="#3d9142"
@@ -229,7 +235,7 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
               ))
             ),
           )}
-          {kauf.map((z: any, i: number) => (
+          {kauf.map((z, i) => (
             <Klappzeile
               key={`k${i}`}
               punkt={z.bought ? "#3d9142" : undefined}
@@ -244,8 +250,8 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
       {(alle.length > 0 || ergebnis.actions.length > 0) && (
         <Karte titel="Guthaben und Aktionen">
           {ergebnis.credits
-            .filter((z: any) => !(z.kauf && z.price > 0 && !z.bought))
-            .map((eintrag: any, i: number) => (
+            .filter((z) => !(z.kauf && z.price > 0 && !z.bought))
+            .map((eintrag, i) => (
               <div key={i} className="lp-stopp">
                 <strong>
                   {name(eintrag.c.provider)}: {eintrag.c.name}
@@ -257,7 +263,7 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
                 </div>
               </div>
             ))}
-          {ergebnis.bonuses.map((bonus: any, i: number) => (
+          {ergebnis.bonuses.map((bonus, i) => (
             <div key={`b${i}`} className="lp-stopp">
               <strong>
                 {name(bonus.a.provider)}: {bonus.a.name}
@@ -284,14 +290,14 @@ export function LadeplanerPlan({ ergebnis, rechnet, fehler, farbe, name, erledig
               ))}
             </div>
           )}
-          {ergebnis.actions.map((aktion: any, i: number) => (
+          {ergebnis.actions.map((aktion, i) => (
             <div key={`a${i}`} className="lp-stopp">
               <div className="lp-stopp-kopf">
                 <strong>
                   {name(aktion.a.provider)}: {aktion.a.name}
                 </strong>
                 <span>
-                  {aktion.used} von {+aktion.a.uses || 0}
+                  {aktion.used} von {Number(aktion.a.uses) || 0}
                 </span>
               </div>
               {aktion.a.to && <div className="ui-neben">gilt bis {dlang(aktion.a.to)}</div>}

@@ -19,6 +19,7 @@
 // umgerechnet) und result.watts (zeitlicher Leistungsverlauf in W) sowie
 // result.watt_hours_period.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { behoben, erklaere, stoerung, ueberwacht, mitTechnik } from "../betrieb/stoerungen.js";
 import * as db from "../db.js";
 
@@ -164,8 +165,8 @@ async function forecastAnlage(anlage: PvAnlage, standort: PvStandort | null): Pr
     }
 
     out.ok = true;
-  } catch (fehler: any) {
-    out.error = fehler?.message ?? String(fehler);
+  } catch (fehler) {
+    out.error = meldungVon(fehler);
     // Fehler beim Prognose-Abruf protokollieren (Debug-Seite), damit
     // Netzwerk-/API-Probleme nachvollziehbar sind.
     try {
@@ -362,8 +363,8 @@ export async function getForecast(): Promise<ForecastResult> {
           kwhTotal: sumForDate(tomorrow),
           updatedAt: nowIso,
         });
-      } catch (e: any) {
-        db.addLog(db.LOG_LEVELS.error, "forecast", `Prognose nicht gespeichert: ${e?.message ?? e}`);
+      } catch (e) {
+        db.addLog(db.LOG_LEVELS.error, "forecast", `Prognose nicht gespeichert: ${meldungVon(e)}`);
       }
     }
   }

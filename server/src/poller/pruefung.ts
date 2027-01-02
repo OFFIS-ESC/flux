@@ -4,6 +4,7 @@
 // Alle 30 Sekunden nachsehen, ob Quellen liefern und die Umgebung von FLUX in Ordnung
 // ist. Auffälligkeiten gehen in die Störungsliste und verschwinden dort von selbst.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import fs from "node:fs";
 import { BROKER_PORT, DATEN, DEMO } from "../config.js";
@@ -167,8 +168,8 @@ export function pruefeZustand(): void {
     try {
       db.setSettingRaw("schreibprobe", String(Date.now()));
       behoben("datenbank");
-    } catch (e: any) {
-      datenbankFehler(e?.message ?? String(e));
+    } catch (e) {
+      datenbankFehler(meldungVon(e));
     }
   }
 

@@ -10,22 +10,11 @@
 // Standardmäßig wird der eingebaute lokale Broker (Port 1883) genutzt; optional
 // ein externer Broker (mqttExtern + mqttHost/mqttPort).
 
+import type { AcState } from "../gemeinsam/geraete/zustand.js";
 import { getLastPayload, publishLocal, verstummt } from "../netzwerk/mqttbroker.js";
 import { subscribeExternal, getExternalPayload, publishExternal, verstummtExtern } from "../netzwerk/mqttExtClient.js";
 
-export interface AcState {
-  ok: boolean;
-  error?: string;
-  power?: boolean;
-  mode?: string;
-  temp?: number;
-  roomTemp?: number;
-  fan?: string;
-  vane?: string;
-  wideVane?: string;
-  action?: string; // z.B. "cooling", "heating", "off", "idle"
-  compressorFrequency?: number;
-}
+export type { AcState };
 
 export const AC_TEMP_MIN = 16;
 export const AC_TEMP_MAX = 31;

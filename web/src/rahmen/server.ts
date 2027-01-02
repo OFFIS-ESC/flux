@@ -20,7 +20,7 @@ export const sende = async (pfad: string, body?: unknown, method = "POST"): Prom
 
 // Wie sende(), zeigt einen Fehlschlag aber selbst am unteren Rand an (siehe App.tsx).
 // Für Stellen ohne eigene Rückmeldung, etwa Kacheln.
-export const befehl = async (pfad: string, body: unknown, was: string, method = "POST"): Promise<any> => {
+export const befehl = async (pfad: string, body: unknown, was: string, method = "POST"): Promise<unknown> => {
   const r = await sende(pfad, body, method);
   if (!r.ok) window.dispatchEvent(new CustomEvent("fluxmeldung", { detail: `${was}: ${r.error}` }));
   return r;

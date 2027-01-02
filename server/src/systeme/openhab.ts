@@ -192,7 +192,7 @@ class OpenHab extends Abfrage {
     if (stamm.domaene !== "sensor") return this.setze(item.name, ["ON", "OPEN"].includes(roh) ? "on" : "off", {}, ts);
     this.setze(item.name, wert, einheit ? { unit_of_measurement: einheit } : {}, ts);
   }
-  protected async sendeBefehl(s: Stamm, service: string, w: Record<string, any>): Promise<void> {
+  protected async sendeBefehl(s: Stamm, service: string, w: Record<string, unknown>): Promise<void> {
     const text = befehlstext(service, w, s.roh.type !== "Switch");
 
     if (text == null) throw new Error("unbekannter Befehl");

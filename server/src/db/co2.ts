@@ -82,7 +82,7 @@ export function getCo2Summe(prefix: string): {
          COALESCE(SUM(vermiedenEigenG),0) veig
        FROM co2_log WHERE ts >= ? AND ts < ? || '~'`,
     )
-    .get(`${prefix}%`) as any;
+    .get(`${prefix}%`);
 
   const emissionen = Number(summen?.e ?? 0);
   const netzbezug = Number(summen?.n ?? 0);

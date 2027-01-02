@@ -554,7 +554,7 @@ async function readTheben(cfg: SmgwConfig): Promise<SmgwState> {
     logEntries: [],
   };
 
-  const post = async (obj: any): Promise<any> => {
+  const post = async (obj: unknown): Promise<any> => {
     const r = await sitzung.request("POST", uri, JSON.stringify(obj), "application/json");
     if (r.status !== 200) throw new Error(`m2m HTTP ${r.status}`);
     try {

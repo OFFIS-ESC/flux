@@ -3,6 +3,17 @@
 
 // Dialoge der Übersicht: Kachel hinzufügen und Szenen bearbeiten.
 
+import type {
+  DruckerStand,
+  HomematicWert,
+  HueGeraet,
+  Klimaanlage,
+  Lueftung,
+  Luftsensor,
+  Tankstelle,
+  Wallbox,
+  WpLive,
+} from "../../../server/src/gemeinsam/geraete/zustand";
 import type { GeraeteStand } from "../haus/geraeteStand";
 import { useState } from "react";
 import { buildItems } from "../rahmen/Menu";
@@ -37,13 +48,13 @@ type Wahl = Array<[string, string]>;
 
 interface Geraete {
   switchables: SwitchableSrc[];
-  hueDevs: any[];
-  ccuDevs: any[];
+  hueDevs: HueGeraet[];
+  ccuDevs: HomematicWert[];
   alarmQuellen: Array<{ id: string; modus: string }>;
 }
 
-const mitRaum = (d: any) => `${d.room ? `${d.room}: ` : ""}${d.name}`;
-const quellen = (l: any[]): Wahl => l.map((d) => [d.sourceId, d.label]);
+const mitRaum = (d: { room?: string; name: string }) => `${d.room ? `${d.room}: ` : ""}${d.name}`;
+const quellen = (l: Array<{ sourceId: string; label?: string }>): Wahl => l.map((d) => [d.sourceId, d.label ?? ""]);
 
 // Dialog zum Hinzufügen einer Kachel. Typen erscheinen nur, wenn passende Ziele
 // existieren (z. B. Hue nur bei vorhandenen Hue-Leuchten).
@@ -67,13 +78,13 @@ export function KachelHinzufuegen({
   onClose,
 }: Geraete & {
   rules: RunningRule[];
-  klimaDevs: any[];
+  klimaDevs: Klimaanlage[];
   geraete: GeraeteStand[];
-  valloxDevs: any[];
-  prusaDevs: any[];
-  airDevs: any[];
-  evccDevs: any[];
-  fuelDevs: any[];
+  valloxDevs: Lueftung[];
+  prusaDevs: DruckerStand[];
+  airDevs: Luftsensor[];
+  evccDevs: Wallbox[];
+  fuelDevs: Tankstelle[];
   brennstoff: Array<{ id: string; label: string }>;
   auftraege: Array<{ id: string; name: string }>;
   wps: Array<{ id: string; label: string }>;
@@ -83,7 +94,7 @@ export function KachelHinzufuegen({
   const hueLampen = hueDevs.filter((d) => d.kind === "light");
   const hmSchaltbar = ccuDevs.filter((d) => d.schaltbar);
   // Sensor-Geräte (Temperatur/Feuchte) einmalig je Gerät für die Kachelauswahl.
-  const proGeraet = new Map<string, any>();
+  const proGeraet = new Map<string, HomematicWert>();
   for (const d of ccuDevs) {
     if (d.datapoint !== "actualTemperature" && d.datapoint !== "humidity") continue;
     const devId = String(d.id).split(":")[0];

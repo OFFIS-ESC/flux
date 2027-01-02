@@ -299,7 +299,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
   }
 
   function schalteHue(sourceId: string, serviceId: string, on: boolean) {
-    setHueDevs((prev) => prev.map((d: any) => (d.serviceId === serviceId ? { ...d, on } : d)));
+    setHueDevs((prev) => prev.map((d) => (d.serviceId === serviceId ? { ...d, on } : d)));
     schicke("api/hue/switch", { sourceId, serviceId, on }, "Licht", 1200);
   }
 
@@ -722,7 +722,7 @@ export function RunningRuleTiles({ mitte }: { mitte: React.ReactNode }) {
         aria-label={seite === "links" ? "Linke Kacheln" : "Rechte Kacheln"}
         onDragStartCapture={(e) => {
           try {
-            const id = (e as any).dataTransfer?.getData?.("text/plain");
+            const id = e.dataTransfer?.getData?.("text/plain");
             if (id) dragTileRef.current = id;
           } catch {
             /* ignore */

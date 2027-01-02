@@ -54,9 +54,9 @@ export interface KanalAngaben {
 
 export const NTFY = "https://ntfy.sh";
 const SCHLUESSEL = { kanaele: "nachrichtenKanaele", personen: "nachrichtenPersonen" };
-const istObjekt = (x: unknown): x is Record<string, any> => !!x && typeof x === "object" && !Array.isArray(x);
+const istObjekt = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 
-const lies = (k: string): Record<string, any> => {
+const lies = (k: string): Record<string, unknown> => {
   try {
     const p = JSON.parse(db.getSettingRaw(k) || "null");
     return istObjekt(p) ? p : {};
@@ -84,7 +84,7 @@ function vorgabe(): Array<{ id: string; name: string; meldungen: Meldungsart[] }
       id: "regeln",
       name: "Automatisierungsregeln",
       meldungen: regeln
-        .filter((r) => [...(r.onActions ?? []), ...((r as any).offActions ?? [])].some((a: any) => a.type === "notify"))
+        .filter((r) => [...(r.onActions ?? []), ...(r.offActions ?? [])].some((a) => a.type === "notify"))
         .map((r) => ({
           id: `rule:${r.id}`,
           label: r.name || r.id,

@@ -96,7 +96,7 @@ export function EnergieDashboard({
 
   const verbinde = async () => {
     setBusy(true);
-    const r = (await sende(`${PFAD}/eingang`, { an: true })) as any;
+    const r = await sende(`${PFAD}/eingang`, { an: true });
     setBusy(false);
     haNeuLaden();
     if (!r.ok || !r.verbunden) {
@@ -107,11 +107,11 @@ export function EnergieDashboard({
 
   const uebernimm = async () => {
     setBusy(true);
-    const ergebnis = (await sende(`${PFAD}/energie/uebernehmen`, {
+    const ergebnis = await sende(`${PFAD}/energie/uebernehmen`, {
       schluessel: [...wahl],
       vergangenheit: alt,
       aenderungen: neu,
-    })) as any;
+    });
 
     setBusy(false);
     melde(
@@ -332,7 +332,7 @@ function Vergangenheit({ melde, nurWennAktiv }: { melde: Melde; nurWennAktiv?: b
   const Huelle = nurWennAktiv ? Karte : Block;
   const tue = async (weg: string) => {
     setBusy(true);
-    const ergebnis = (await sende(weg, {})) as any;
+    const ergebnis = await sende(weg, {});
     setBusy(false);
     if (ergebnis.ok) {
       setVerlauf(ergebnis);

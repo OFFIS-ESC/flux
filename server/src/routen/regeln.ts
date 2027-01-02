@@ -150,7 +150,8 @@ router.get("/api/notify/routing", (_req, res) => {
 router.post("/api/notify/routing", (req, res) => {
   const r = req.body?.routing && typeof req.body.routing === "object" ? req.body.routing : {};
   const clean: Record<string, string[]> = {};
-  for (const k of Object.keys(r)) if (Array.isArray(r[k])) clean[k] = r[k].filter((x: any) => typeof x === "string");
+  for (const k of Object.keys(r))
+    if (Array.isArray(r[k])) clean[k] = r[k].filter((x: unknown) => typeof x === "string");
   db.saveNotifyRouting(clean);
   res.json({ ok: true });
 });

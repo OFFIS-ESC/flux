@@ -104,12 +104,12 @@ function Anmeldung({ senke, onMac }: { senke: Senke; onMac: (mac?: string) => vo
   const los = async () => {
     setBusy(true);
     setRueckmeldung(null);
-    const ergebnis = (await sende("api/sinks/register-ct", {
+    const ergebnis = await sende("api/sinks/register-ct", {
       mailbox: mail.trim(),
       password: passwort,
       deviceType: senke.emulatedMeter,
       sinkId: senke.id,
-    })) as any;
+    });
 
     setRueckmeldung({
       ok: !!ergebnis.ok,
@@ -256,12 +256,12 @@ export function SenkenPage() {
     if (!entwurf) return;
     setBusy(true);
     const live = basis.current ?? [];
-    const ergebnis = (await sende("api/sinks", {
+    const ergebnis = await sende("api/sinks", {
       sinks: entwurf.map((s) => {
         const x = live.find((y) => y.id === s.id);
         return x ? { ...s, ...Object.fromEntries(SOFORT.map((k) => [k, x[k]])) } : s;
       }),
-    })) as any;
+    });
 
     if (ergebnis.ok) {
       if (Array.isArray(ergebnis.sinks)) {

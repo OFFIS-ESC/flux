@@ -164,7 +164,7 @@ let cache: { roh: string; c: SaugerConfig } | null = null;
 export function ladeConfig(): SaugerConfig {
   const gespeichert = db.getSettingRaw(SCHLUESSEL) || "{}";
   if (cache?.roh !== gespeichert) {
-    let j: any = {};
+    let j = {};
     try {
       j = JSON.parse(gespeichert);
     } catch {

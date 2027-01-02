@@ -92,8 +92,10 @@ lässt vorher `npm test` laufen.
 - Jede Quelldatei beginnt mit den zwei Zeilen zu Lizenz und Copyright. Danach steht, wofür sie da ist.
 - Jede exportierte Funktion hat eine Zeile Erklärung: Einheit, Vorzeichen, Sonderfälle. `test/doku.test.ts` prüft beides.
 - `npm run format` bringt den ganzen Code in die gemeinsame Form (Prettier, höchstens 120 Zeichen je
-  Zeile). GitHub prüft das. Überlange Zeilen, lange Funktionen und Namen mit ein oder zwei Buchstaben zählt
-  `test/lesbarkeit.test.ts`. Mehr dürfen es nicht werden.
+  Zeile). GitHub prüft das. Überlange Zeilen, lange Funktionen, Namen mit ein oder zwei Buchstaben und `any`
+  zählt `test/lesbarkeit.test.ts`. Mehr dürfen es nicht werden.
+- Statt `any` den genauen Typ nehmen. Zustände der Geräte stehen in `server/src/gemeinsam/geraete/zustand.ts`, das
+  Szenario des Ladeplaners in `server/src/gemeinsam/ladeplaner`. Für Daten von außen passt `unknown`.
 - Lange Funktionen in benannte Schritte teilen, mit einem Satz darüber, was der Schritt tut. Mehr als zwei ineinander
   liegende `? :` als `if`, `switch` oder Tabelle schreiben. SQL und lange Listen über mehrere Zeilen verteilen.
 - Die Oberfläche nutzt die Bausteine aus `web/src/ui` und Farben nur über CSS-Variablen,

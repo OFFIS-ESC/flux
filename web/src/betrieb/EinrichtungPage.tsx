@@ -191,7 +191,7 @@ function HaFinden({
   const verbinde = async () => {
     setVerbindet(true);
     setFehler("");
-    const ergebnis = (await sende("api/homeassistant/eingang", { an: true })) as any;
+    const ergebnis = await sende("api/homeassistant/eingang", { an: true });
     setVerbindet(false);
     haNeuLaden();
     if (ergebnis.ok && ergebnis.verbunden) {
@@ -1164,7 +1164,7 @@ function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlege
     setSucht(true);
     setTest(null);
     setTest(
-      (await sende("api/sources/test", {
+      await sende("api/sources/test", {
         source: {
           ...basis,
           id: "test",
@@ -1175,7 +1175,7 @@ function WpHeizung({ busy, anlegen, fertig }: { busy: boolean; anlegen: HzAnlege
           timeoutMs: 6000,
           fields: [],
         },
-      })) as any,
+      }),
     );
 
     setSucht(false);
@@ -1559,7 +1559,7 @@ function Tarif({ melde }: { melde: (m: Rueckmeldung) => void }) {
     ).then((l) =>
       l.map((x) => {
         if (!Array.isArray(x) || !x.length) throw 0;
-        return x as Array<{ gueltigAb: string; werte: any }>;
+        return x as Array<{ gueltigAb: string; werte: unknown }>;
       }),
     );
 

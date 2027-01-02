@@ -216,7 +216,7 @@ const NOTIFY_DEFAULTS: NotifySettings = {
 // Wann FLUX benachrichtigt. Fehlende Angaben werden mit Vorgaben ergänzt.
 export function loadNotifySettings(): NotifySettings {
   const raw = getSetting("notifySettings");
-  let parsed: any = {};
+  let parsed = {};
   if (raw) {
     try {
       parsed = JSON.parse(raw);
@@ -440,7 +440,7 @@ function syncSettingsFromPerioden(): void {
   // Einspeisevergütung/EEG-Regelung sind nicht versioniert -> nie überschreiben.
   delete patch.einspeiseverguetung;
   delete patch.eegRegelung;
-  if (Object.keys(patch).length > 0) saveSettings(patch as any);
+  if (Object.keys(patch).length > 0) saveSettings(patch);
 }
 
 // Liefert ein Settings-Objekt, dessen versionierte Felder (Stromtarif, §14a

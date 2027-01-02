@@ -3,6 +3,17 @@
 
 // So sieht jede Art von Kachel aus: eine Funktion je Gerät, Regel, Szene oder Link.
 // Den Stand der Geräte und die Befehle bekommen sie als `umfeld` aus RunningRuleTiles.tsx.
+import type {
+  DruckerStand,
+  HomematicWert,
+  HueGeraet,
+  Klimaanlage,
+  Lueftung,
+  Luftsensor,
+  Tankstelle,
+  Wallbox,
+  WpLive,
+} from "../../../server/src/gemeinsam/geraete/zustand";
 import { beschreibungZu } from "../../../server/src/geraete/bausteine/beschreibungen";
 import { hauptschalter, punktText, type GeraeteStand } from "../haus/geraeteStand";
 import { ladestand, type FahrzeugKurz } from "../mobilitaet/ladestand";
@@ -81,12 +92,12 @@ export interface KachelUmfeld {
   urlaub: Urlaub | null;
   rules: Map<string, RunningRule>;
   switchStates: Map<string, boolean | null>;
-  hueDevs: any[];
-  ccuDevs: any[];
-  klimaDevs: any[];
-  valloxDevs: any[];
-  evccDevs: any[];
-  prusaDevs: any[];
+  hueDevs: HueGeraet[];
+  ccuDevs: HomematicWert[];
+  klimaDevs: Klimaanlage[];
+  valloxDevs: Lueftung[];
+  evccDevs: Wallbox[];
+  prusaDevs: DruckerStand[];
   geraete: GeraeteStand[];
   sauger: SaugerStand | null;
   triggerRule: (id: string, start: boolean) => void;
@@ -105,10 +116,10 @@ export interface KachelUmfeld {
   setzeKlima: (sourceId: string, feld: string, wert: unknown) => void;
   setzeVallox: (sourceId: string, feld: string, wert: unknown) => void;
   fahrzeuge: FahrzeugKurz[];
-  fuelDevs: any[];
+  fuelDevs: Tankstelle[];
   brennstoff: BrennstoffLive[];
-  airDevs: any[];
-  wpLive: any;
+  airDevs: Luftsensor[];
+  wpLive: WpLive | null;
 }
 
 // Ist das Gerät einer Kachel gerade eingeschaltet bzw. läuft es? (für die Ordner)
@@ -681,7 +692,8 @@ function kachelWallbox(kachel: OverviewTile, bau: Bau, umfeld: KachelUmfeld) {
   const limit = stand.ziel;
   const kw =
     wallbox?.chargePower != null && wallbox.chargePower > 0 ? `${zahlText(wallbox.chargePower / 1000, 1)} kW` : null;
-  const sek = laedt && wallbox.chargeRemainingDuration > 0 ? wallbox.chargeRemainingDuration : null;
+  const restzeit = wallbox?.chargeRemainingDuration ?? 0;
+  const sek = laedt && restzeit > 0 ? restzeit : null;
   const zeilen: Array<[string, string]> = [];
   if (limit != null) zeilen.push(["Ziel", `${zahlText(limit, 0)} %`]);
   if (sek != null) {
@@ -835,6 +847,7 @@ function kachelDrucker(kachel: OverviewTile, bau: Bau, umfeld: KachelUmfeld) {
 
   const drucker = prusaDevs.find((x) => x.sourceId === kachel.sourceId);
   const druckt = drucker?.jobAktiv === true;
+  const steckdose = drucker?.switchSourceId;
   const prozent = drucker?.jobFortschritt != null ? Math.round(drucker.jobFortschritt) : null;
   const rest = drucker?.jobRestzeitSek != null ? `noch ${dauer(Math.round(drucker.jobRestzeitSek / 60))}` : null;
   const name = kachel.name || drucker?.label || "3D-Drucker";
@@ -846,11 +859,11 @@ function kachelDrucker(kachel: OverviewTile, bau: Bau, umfeld: KachelUmfeld) {
     neben: druckt
       ? [prozent != null ? `${prozent} %` : null, rest].filter(Boolean).join(", ") || "druckt"
       : drucker?.state || (drucker?.switchState === true ? "Ein" : "Aus"),
-    rechts: drucker?.switchSourceId ? (
+    rechts: steckdose ? (
       <Schalter
-        aktiv={drucker.switchState ?? null}
+        aktiv={drucker?.switchState ?? null}
         label={`Steckdose ${name}`}
-        onChange={(v) => schalteShelly(drucker.switchSourceId, v)}
+        onChange={(v) => schalteShelly(steckdose, v)}
       />
     ) : undefined,
     inhalt: druckt && prozent != null && <KachelBalken wert={prozent} label={`Fortschritt ${prozent} %`} />,
@@ -882,10 +895,10 @@ function kachelLuft(kachel: OverviewTile, bau: Bau, umfeld: KachelUmfeld) {
 function kachelWaermepumpe(kachel: OverviewTile, fehler: Fehler, bau: Bau, umfeld: KachelUmfeld) {
   const { wpLive } = umfeld;
 
-  const waermepumpe = kachel.sourceId
-    ? [wpLive, ...(wpLive?.weitere ?? [])].find((x) => x?.id === kachel.sourceId)
-    : wpLive;
-  if (!waermepumpe || !waermepumpe.vorhanden) return fehler("Keine Wärmepumpe");
+  if (!wpLive?.vorhanden) return fehler("Keine Wärmepumpe");
+  const alle = [wpLive, ...(wpLive.weitere ?? [])];
+  const waermepumpe = kachel.sourceId ? alle.find((wp) => wp.id === kachel.sourceId) : wpLive;
+  if (!waermepumpe) return fehler("Keine Wärmepumpe");
   const arten: Record<string, { symbol: SymbolName; l: string; farbe: string }> = {
     heizen: { symbol: "flamme", l: "Heizbetrieb", farbe: WP_FARBEN.heizen },
     warmwasser: { symbol: "tropfen", l: "Warmwasser", farbe: WP_FARBEN.warmwasserText },

@@ -50,7 +50,7 @@ router.post("/api/menu", (req, res) => {
   // Rekursive Säuberung: beliebige Tiefe, erhält id (string), optionales
   // Label (nur für benutzererstellte/umbenannte Gruppen) und Sichtbarkeit.
   // `children` kennzeichnet eine Gruppe. Tiefe wird begrenzt (Schutz).
-  const cleanNodes = (arr: any[], tiefe: number): any[] => {
+  const cleanNodes = (arr: any[], tiefe: number): unknown[] => {
     if (tiefe > 12) return [];
     return arr
       .filter((n) => n && typeof n.id === "string")
@@ -77,7 +77,9 @@ router.get("/api/menu/expanded", (req, res) => {
 router.post("/api/menu/expanded", (req, res) => {
   merkeMenue(
     person(req),
-    Array.isArray(req.body?.expanded) ? req.body.expanded.filter((x: any) => typeof x === "string").slice(0, 200) : [],
+    Array.isArray(req.body?.expanded)
+      ? req.body.expanded.filter((x: unknown) => typeof x === "string").slice(0, 200)
+      : [],
   );
   res.json({ ok: true });
 });
@@ -159,7 +161,7 @@ router.get("/api/tileorder", (req, res) => {
 router.post("/api/tileorder", (req, res) => {
   const bereich = typeof req.body?.bereich === "string" ? req.body.bereich.trim().slice(0, 120) : "";
   const ids = Array.isArray(req.body?.ids)
-    ? req.body.ids.filter((x: any) => typeof x === "string").slice(0, 600)
+    ? req.body.ids.filter((x: unknown) => typeof x === "string").slice(0, 600)
     : null;
   if (!bereich || !ids) {
     return res.status(400).json({ ok: false, error: "bereich (string) und ids (string[]) erwartet" });

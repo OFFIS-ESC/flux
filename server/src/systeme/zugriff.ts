@@ -11,6 +11,7 @@
 // climate, device_tracker. Was ein Schloss, Tor oder eine Alarmanlage sein kann, bekommt „lock“ und
 // wird damit weder angeboten noch geschaltet.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import type { SourceConfig } from "../quellen/sources.js";
 import { istSystem, SYSTEMNAME, zerlege, type SystemArt, type Teil } from "../gemeinsam/systeme/ausdruck.js";
 
@@ -48,7 +49,7 @@ export interface Zugriff {
   eigen(id: string): boolean; // stammt von diesem FLUX und darf nicht wieder eingelesen werden
   entitaeten(): Promise<HaEntitaet[]>;
   // wirft, wenn es nicht geklappt hat
-  befehl(id: string, domain: string, service: string, daten: Record<string, any>): Promise<void>;
+  befehl(id: string, domain: string, service: string, daten: Record<string, unknown>): Promise<void>;
 }
 
 const angemeldet = new Map<SystemArt, Zugriff>();
@@ -241,7 +242,7 @@ export async function befehl(
   } catch (e: any) {
     return {
       ok: false,
-      error: /timeout/.test(e?.message) ? `${name} hat den Befehl nicht bestätigt` : (e?.message ?? String(e)),
+      error: /timeout/.test(e?.message) ? `${name} hat den Befehl nicht bestätigt` : meldungVon(e),
     };
   }
 }

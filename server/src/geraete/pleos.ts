@@ -190,7 +190,7 @@ export async function readPleosData(cfg: PleosConfig): Promise<PleosData> {
       raw.status = daten;
       // Türen: alle Einträge "locked" -> verriegelt; irgendein "open" -> offen.
       const doors = Array.isArray(daten?.doors)
-        ? daten.doors.flatMap((p: any) => [p?.left, p?.right]).filter((v: any) => typeof v === "string")
+        ? daten.doors.flatMap((p: any) => [p?.left, p?.right]).filter((v: unknown) => typeof v === "string")
         : [];
       if (doors.length) {
         out.doorsLocked = doors.every((s: string) => /lock/i.test(s));

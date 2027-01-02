@@ -3,6 +3,7 @@
 
 // Verlauf und Bewertung von Anomalien.
 
+import type { Anomalie } from "../types.js";
 import { db } from "./verbindung.js";
 
 const ANOMALIE_LOG_MAX = 500;
@@ -26,7 +27,7 @@ export function persistAnomalie(a: unknown): void {
 }
 
 // Letzte Auffälligkeiten, neueste zuerst.
-export function loadAnomalieHistorie(limit: number): any[] {
+export function loadAnomalieHistorie(limit: number): Anomalie[] {
   try {
     const rows = loadAnomalieStmt.all(Math.min(limit, ANOMALIE_LOG_MAX)) as unknown as Array<{ data: string }>;
     return rows
@@ -75,7 +76,7 @@ export function persistAnomalieFeedback(anomalie: any): void {
 }
 
 // Letzte Rückmeldungen, neueste zuerst.
-export function loadAnomalieFeedback(limit: number): any[] {
+export function loadAnomalieFeedback(limit: number): Anomalie[] {
   try {
     const rows = loadAnomFbStmt.all(Math.min(limit, ANOMALIE_FB_MAX)) as unknown as Array<{ data: string }>;
     return rows

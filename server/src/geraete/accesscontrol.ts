@@ -9,6 +9,7 @@
 // Feedback senden. Wenn nein: "denied"-Feedback. Das Protokoll wird um Ergebnis
 // und Klartext-Namen ergänzt.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import type { AccessEntry } from "../types.js";
 import type { SourceConfig } from "../quellen/sources.js";
 import * as db from "../db.js";
@@ -176,16 +177,16 @@ async function gewaehreZugang(src: SourceConfig, treffer: AccessEntry, art: stri
   for (const a of treffer.aktionen ?? []) {
     try {
       await aktionRunner?.(a, `access:${treffer.id}`);
-    } catch (e: any) {
-      db.addLog(db.LOG_LEVELS.warn, "access", `Aktion fehlgeschlagen: ${e?.message ?? e}`);
+    } catch (e) {
+      db.addLog(db.LOG_LEVELS.warn, "access", `Aktion fehlgeschlagen: ${meldungVon(e)}`);
     }
   }
 
   for (const rid of treffer.ausloeseRegeln ?? []) {
     try {
       await regelTrigger?.(rid);
-    } catch (e: any) {
-      db.addLog(db.LOG_LEVELS.warn, "access", `Regel-Trigger fehlgeschlagen: ${e?.message ?? e}`);
+    } catch (e) {
+      db.addLog(db.LOG_LEVELS.warn, "access", `Regel-Trigger fehlgeschlagen: ${meldungVon(e)}`);
     }
   }
 }

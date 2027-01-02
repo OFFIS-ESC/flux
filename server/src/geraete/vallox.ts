@@ -12,24 +12,11 @@
 // das Parsing bewusst tolerant (mehrere plausible Feldnamen werden akzeptiert).
 // Steuerung: es wird ein JSON-Kommando auf <basis>/set publiziert.
 
+import type { ValloxState } from "../gemeinsam/geraete/zustand.js";
 import { getLastPayload, publishLocal, verstummt } from "../netzwerk/mqttbroker.js";
 import { subscribeExternal, getExternalPayload, publishExternal, verstummtExtern } from "../netzwerk/mqttExtClient.js";
 
-export interface ValloxState {
-  ok: boolean;
-  error?: string;
-  on?: boolean;
-  speed?: number;
-  mode?: string;
-  heating?: boolean;
-  fault?: boolean;
-  serviceNeeded?: boolean;
-  tempOutside?: number;
-  tempInside?: number;
-  tempIncoming?: number;
-  tempExhaust?: number;
-  heatTarget?: number;
-}
+export type { ValloxState };
 
 export const VALLOX_SPEED_MIN = 1;
 export const VALLOX_SPEED_MAX = 8;
@@ -62,12 +49,12 @@ export function ensureSubscribed(cfg: ValloxMqttCfg): void {
 }
 
 // Tolerante Feld-Helfer: probiert mehrere mögliche Feldnamen.
-function feld(obj: any, ...namen: string[]): any {
+function feld(obj: any, ...namen: string[]): unknown {
   for (const n of namen) if (obj[n] != null) return obj[n];
   return undefined;
 }
 
-function alsBool(v: any): boolean | undefined {
+function alsBool(v: unknown): boolean | undefined {
   if (v == null) return undefined;
   if (typeof v === "boolean") return v;
   const s = String(v).toLowerCase();
@@ -76,7 +63,7 @@ function alsBool(v: any): boolean | undefined {
   return undefined;
 }
 
-function alsNum(v: any): number | undefined {
+function alsNum(v: unknown): number | undefined {
   if (v == null || v === "") return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;

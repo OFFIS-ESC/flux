@@ -269,7 +269,7 @@ export async function liesPunkte(zugang: Zugang, ids: string[]): Promise<any[]> 
   } catch (e: any) {
     if (!/HTTP (404|500)/.test(e?.message)) throw e;
     if (ids.length === 1) return /HTTP 404/.test(e.message) ? [{ id: ids[0], val: null }] : Promise.reject(e);
-    const l: any[] = [];
+    const l: unknown[] = [];
     for (const id of ids) l.push(...(await liesPunkte(zugang, [id])));
     return l;
   }

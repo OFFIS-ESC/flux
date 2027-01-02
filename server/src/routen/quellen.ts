@@ -200,15 +200,15 @@ router.post("/api/hue/switch", async (req, res) => {
 router.get("/api/source/datapoints", (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
   const zustand = getState();
-  const src = zustand.sources?.find((s: any) => s.key === sourceId);
+  const src = zustand.sources?.find((s) => s.key === sourceId);
   const leistung = new Set(
     (getSources().find((s) => s.id === sourceId)?.fields ?? []).filter((f) => f.metric === "power").map((f) => f.label),
   ); // hat einen eigenen Schalter
   // Aktuell eingehende Datenpunkte (aus dem Live-State).
   const aktuell = (src?.values ?? [])
-    .filter((v: any) => typeof v.value === "number" || typeof v.value === "boolean")
-    .filter((v: any) => (v.label ?? "").trim() !== "" && !leistung.has(v.label))
-    .map((v: any) => v.label as string);
+    .filter((v) => typeof v.value === "number" || typeof v.value === "boolean")
+    .filter((v) => (v.label ?? "").trim() !== "" && !leistung.has(v.label))
+    .map((v) => v.label as string);
   // Bereits jemals persistierte Datenpunkte (aus device_data) – so bleibt die
   // Auswahl vollständig, auch wenn das Gerät gerade weniger/andere Werte liefert
   // (z. B. ausgeschalteter Drucker) oder künftig neue Datenpunkte dazukommen.
@@ -259,15 +259,15 @@ router.get("/api/source-links", (req, res) => {
 
   const wantHeatpump = roles.has("heatpump");
   const out = getSources()
-    .filter((s: any) => {
+    .filter((s) => {
       const roleMatch = roles.has(s.role);
       const hpMatch = wantHeatpump && s.deviceType === "heatpump";
-      return (roleMatch || hpMatch) && Array.isArray(s.extraLinks) && s.extraLinks.some((l: any) => l?.url);
+      return (roleMatch || hpMatch) && Array.isArray(s.extraLinks) && s.extraLinks.some((l) => l?.url);
     })
-    .map((s: any) => ({
+    .map((s) => ({
       id: s.id,
       label: s.label,
-      links: (s.extraLinks ?? []).filter((l: any) => l?.url).map((l: any) => ({ url: l.url, label: l.label || l.url })),
+      links: (s.extraLinks ?? []).filter((l) => l?.url).map((l) => ({ url: l.url, label: l.label || l.url })),
     }));
 
   res.json({ sources: out });
@@ -331,7 +331,7 @@ router.post("/api/sources/test", async (req, res) => {
         return;
       }
       const { raw } = await testMqttSource(src, Math.max(2000, src.timeoutMs ?? 8000));
-      let doc: any;
+      let doc: unknown;
       try {
         const parsed = JSON.parse(raw);
         doc = parsed !== null && typeof parsed === "object" ? parsed : { value: parsed };
@@ -360,7 +360,7 @@ router.post("/api/sources/test", async (req, res) => {
       ...result,
       fehlend: String(src.wpAnbindung ?? "").startsWith("heishamon") ? [] : fehlend(result),
     });
-  } catch (e: any) {
+  } catch (e) {
     res.json(nein(e));
   }
 });

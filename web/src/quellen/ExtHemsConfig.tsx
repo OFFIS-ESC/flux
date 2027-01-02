@@ -305,7 +305,7 @@ export function ExtHemsConfig({ sink, onChange }: { sink: ExtHemsSink; onChange:
           type="button"
           className="ui-btn"
           onClick={async () => {
-            const r = (await sende("api/exthems/beschreibung", { sink })) as any;
+            const r = await sende("api/exthems/beschreibung", { sink });
             setText(r.ok ? r.text : `Fehler: ${r.error}`);
           }}
         >

@@ -4,9 +4,11 @@
 // Datenmodell des Ladeplaners: Beispiel, Umstellung älterer Stände und kleine
 // Rechenhilfen. Die Optimierung selbst läuft im Server (HiGHS).
 
+import type { Aktion, Ladebedarf, Szenarien, Szenario } from "../../../server/src/gemeinsam/ladeplaner/szenario";
+
 export const FARBEN = ["#0057b8", "#d98e00", "#00875a", "#6a3fb5", "#555555", "#c2185b", "#00838f", "#8d6e00"];
 
-const ALEGO = () => [
+const ALEGO = (): Aktion[] => [
   { id: "a3", type: "cb", provider: "al", name: "Cashback", rate: 0.2, from: "", to: "2026-12-31" },
   {
     id: "a4",
@@ -27,7 +29,7 @@ const ALEGO = () => [
 ];
 
 // Mitgelieferte Beispiel mit erfundenen Werten.
-export const EMBED: any = {
+export const EMBED: Szenarien = {
   v: 4,
   t: 0,
   cur: "sc1",
@@ -63,7 +65,7 @@ export const EMBED: any = {
 };
 
 // Beispielszenario für den ersten Start.
-export const DEFAULT = (): any => {
+export const DEFAULT = (): Szenario => {
   const z = JSON.parse(JSON.stringify(EMBED.list[0])).st;
   return z;
 };
@@ -72,7 +74,7 @@ export const DEFAULT = (): any => {
 // Tarife, Aktionen, Guthaben, Bedarfe), damit sich zwischen Szenarien – etwa für
 // einzelne Reisen – geänderte Tarife/Aktionen festhalten lassen. „+ Neu" startet
 // daher leer; nur „+ Kopie" übernimmt die Einstellungen des aktiven Szenarios.
-export const LEER = (): any => ({
+export const LEER = (): Szenario => ({
   v: 4,
   cons: 20,
   maxKwh: 50,
@@ -87,11 +89,11 @@ export const LEER = (): any => ({
 });
 
 // Älteres Szenario auf den aktuellen Aufbau bringen.
-export function migrate(stand: any): any {
+export function migrate(stand: Szenario | null): Szenario {
   if (!stand || !stand.demands) stand = DEFAULT();
   if ((stand.v || 0) < 2) stand.lambda = 0;
   if ((stand.v || 0) < 3) {
-    if (!stand.providers.some((p: any) => /alego/i.test(p.name))) {
+    if (!stand.providers.some((p) => /alego/i.test(p.name))) {
       stand.providers.push({ id: "al", name: "Alego", price: 0.59, specials: [] });
       stand.actions.push(...ALEGO());
     }
@@ -99,7 +101,7 @@ export function migrate(stand: any): any {
 
   if ((stand.v || 0) < 4) {
     stand.subs = stand.subs || [];
-    const allego = stand.providers.find((p: any) => /al+ego/i.test(p.name));
+    const allego = stand.providers.find((p) => /al+ego/i.test(p.name));
     if (allego && !stand.subs.length) {
       stand.subs.push({
         id: "s1",
@@ -122,39 +124,23 @@ export function migrate(stand: any): any {
 }
 
 // Wie migrate, für alle gespeicherten Szenarien.
-export function migrateBook(eingabe: any): any {
-  if (eingabe && Array.isArray(eingabe.list) && eingabe.list.length) {
-    eingabe.list.forEach((z: any) => (z.st = migrate(z.st)));
-    if (!eingabe.list.some((z: any) => z.id === eingabe.cur)) eingabe.cur = eingabe.list[0].id;
+export function migrateBook(eingabe: Szenarien | Szenario | null): Szenarien {
+  if (eingabe && "list" in eingabe && Array.isArray(eingabe.list) && eingabe.list.length) {
+    eingabe.list.forEach((z) => (z.st = migrate(z.st)));
+    if (!eingabe.list.some((z) => z.id === eingabe.cur)) eingabe.cur = eingabe.list[0].id;
     eingabe.t = eingabe.t || 0;
     return eingabe;
   }
 
-  const stand = migrate(eingabe && eingabe.demands ? eingabe : null);
+  const stand = migrate(eingabe && "demands" in eingabe && eingabe.demands ? eingabe : null);
   return { v: 4, t: stand.t || 0, cur: "sc1", list: [{ id: "sc1", name: "Aktueller Plan", st: stand }] };
 }
 
 // Ladungen nach Datum ordnen, ohne Datum ans Ende.
-export const sortDem = (s: any) =>
-  s.demands.sort((a: any, b: any) =>
+export const sortDem = (s: Szenario): Ladebedarf[] =>
+  s.demands.sort((a, b) =>
     (a.date || "9999") < (b.date || "9999") ? -1 : (a.date || "9999") > (b.date || "9999") ? 1 : 0,
   );
-
-const zeitpunkt = (s: string) => {
-  const [y, m, d] = s.split("-").map(Number);
-  return Date.UTC(y, m - 1, d);
-};
-
-const inWin = (date: string, from: string, to: string) =>
-  (!from || zeitpunkt(date) >= zeitpunkt(from)) && (!to || zeitpunkt(date) <= zeitpunkt(to));
-// Bedarf in kWh, bei Angabe in Kilometern über den Verbrauch.
-export const demandKwh = (d: any, st: any) => (d.mode === "km" ? (d.km * st.cons) / 100 : +d.kwh);
-
-// Preis eines Anbieters an einem Tag, Aktionen gehen vor.
-export function priceOn(p: any, date: string) {
-  for (const s of p.specials || []) if (s.price !== "" && s.price != null && inWin(date, s.from, s.to)) return +s.price;
-  return +p.price;
-}
 
 // Kennung mit Vorsatz.
 export const uid = (p: string) => p + Math.random().toString(36).slice(2, 8);

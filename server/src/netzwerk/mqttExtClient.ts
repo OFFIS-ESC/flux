@@ -159,7 +159,7 @@ function verdrahteHandler(conn: BrokerConn): void {
   // WICHTIG: error-Handler verhindert, dass ein unbehandeltes 'error'-Event den
   // Prozess stört. Die mqtt-Lib versucht danach selbstständig weiter zu reconnecten.
   client.on("error", (err) => {
-    conn.letzterFehler = (err as any)?.message ?? String(err);
+    conn.letzterFehler = err?.message ?? String(err);
     conn.connected = false;
     if (conn.offlineSeit == null) conn.offlineSeit = Date.now();
     log(db.LOG_LEVELS.warn, `Fehler ${conn.host}:${conn.port}: ${conn.letzterFehler}`);

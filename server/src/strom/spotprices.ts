@@ -10,6 +10,7 @@
 // Antwort:
 //   { "unix_seconds": [...], "price": [...], "unit": "EUR/MWh", ... }
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { behoben, stoerung, ueberwacht } from "../betrieb/stoerungen.js";
 import { DEMO } from "../config.js";
 import * as db from "../db.js";
@@ -76,8 +77,8 @@ async function fetchOnce(date: string, quiet = false): Promise<FetchOutcome> {
     db.saveSpotpreise(rec);
     log.info("spot", `${date}: ${prices.length} Viertelstundenwerte gespeichert`);
     return { status: "ok", rec };
-  } catch (e: any) {
-    if (!quiet) log.error("spot", `Fehler beim Abruf für ${date}: ${e?.message ?? e}`);
+  } catch (e) {
+    if (!quiet) log.error("spot", `Fehler beim Abruf für ${date}: ${meldungVon(e)}`);
     return { status: "error" };
   }
 }
@@ -271,7 +272,7 @@ let timer: ReturnType<typeof setInterval> | null = null;
 export function startSpotScheduler(): void {
   void (DEMO ? Promise.resolve() : backfillFromYear())
     .then(() => ensureSpotpreise())
-    .catch((e) => log.error("spot", `Abruf: ${e?.message ?? e}`));
+    .catch((e) => log.error("spot", `Abruf: ${meldungVon(e)}`));
   if (timer) clearInterval(timer);
   timer = setInterval(
     ueberwacht("spot:abruf", "Der Abruf der Börsenstrompreise bricht ab", "Neue Preise fehlen.", ensureSpotpreise),

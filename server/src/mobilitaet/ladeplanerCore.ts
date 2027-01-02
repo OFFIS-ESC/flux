@@ -8,50 +8,114 @@
 // zurueckgibt. In FLUX wird dafuer der vorhandene HiGHS-Solver verwendet
 // (siehe ladeplaner.ts). Die Logik ist absichtlich unveraendert gehalten,
 // damit das Ergebnis exakt dem urspruenglichen Planer entspricht. Aufgeteilt ist sie in die Abschnitte des Modells.
-/* eslint-disable */
-// @ts-nocheck
+
+import type {
+  BonusNutzung,
+  ErsterVorgang,
+  GuthabenNutzung,
+  Ladestopp,
+  Planergebnis,
+  Plantag,
+  RabattNutzung,
+  Sitzung,
+} from "../gemeinsam/ladeplaner/plan.js";
+import {
+  demandKwh,
+  inZeitraum,
+  priceOn,
+  zeitpunkt,
+  type Abo,
+  type Aktion,
+  type Anbieter,
+  type Guthaben,
+  type Ladebedarf,
+  type Szenario,
+  type Zahl,
+} from "../gemeinsam/ladeplaner/szenario.js";
 
 // ---- Optimierungskern (framework-unabhaengig, mit node testbar) ----
-const zeitpunkt = (s) => {
-  const [y, m, d] = s.split("-").map(Number);
-  return Date.UTC(y, m - 1, d);
-};
 
-const inWin = (date, from, to) =>
-  (!from || zeitpunkt(date) >= zeitpunkt(from)) && (!to || zeitpunkt(date) <= zeitpunkt(to));
+type Grenze = { max?: number; min?: number; equal?: number };
 
-function demandKwh(d, st) {
-  return d.mode === "km" ? (d.km * st.cons) / 100 : +d.kwh;
+// Modell im Format des javascript-lp-solver.
+export interface Optimierungsmodell {
+  optimize: string;
+  opType: string;
+  constraints: Record<string, Grenze>;
+  variables: Record<string, Record<string, number>>; // je Variable: Kosten (obj) und Anteil an den Bedingungen
+  ints: Record<string, number>; // Variablen, die ganzzahlig sein müssen
 }
 
-function priceOn(p, date) {
-  for (const s of p.specials || []) if (s.price !== "" && s.price != null && inWin(date, s.from, s.to)) return +s.price;
-  return +p.price;
+// Lösung: `feasible`, Zielwert `result` und je Variable ihr Wert.
+export type Loesung = { feasible: boolean; result?: number } & Record<string, number | boolean | undefined>;
+
+export interface Loeser {
+  Solve: (modell: Optimierungsmodell) => Loesung;
 }
 
-// x
+type Ladung = Ladebedarf & { e: number; S: number }; // Bedarf in kWh und Höchstzahl der Stopps
+type Verbrauch = Record<string, { amt: number; cnt: number }>; // je Guthaben: Betrag und Anzahl
+type Bonusstand = Record<string, { got: number; used: number; date?: string }>; // je Startbonus
+
+// Szenario mit Vorgaben für einen Rechenlauf.
+interface Arbeitsstand extends Szenario {
+  _last?: string; // letzter Tag mit Bedarf
+  _fixB?: Record<string, number>; // vorgegebener Abo-Beginn: Nummer der Ladung, -1 heißt kein Abo
+  _relax?: boolean; // ohne Ganzzahligkeit, als schnelle Schranke
+}
+
+// Abo, das für eine Ladung in Frage kommt.
+interface AboVariante {
+  sb: Abo;
+  delta: number; // Ersparnis je kWh
+  cov: string[]; // Variablen der Abo-Starts, die diese Ladung abdecken
+  fixed: boolean;
+  an: string; // Variable: kWh zum Abo-Preis
+}
+
+interface AboStart {
+  k: number; // Nummer der Ladung, ab der das Abo läuft
+  sb: Abo;
+  L: number; // Monate
+  fee: number;
+  forced?: boolean;
+}
+
 // Angaben, mit denen die Abschnitte das Modell aufbauen.
 interface Modell {
-  dem: any; // Ladungen nach Datum, `e` ist die Menge in kWh
+  dem: Ladung[]; // Ladungen nach Datum
   maxKwh: number; // höchstens je Stopp
-  warn: any[]; // Hinweise für den Nutzer
-  con: (n: any, o: any) => void; // Bedingung eintragen
-  stand: any; // das Szenario
-  eff: (i: any, p: any) => number; // Preis eines Anbieters bei Ladung i, samt laufendem Abo
-  variablen: {}; // je Variable: Kosten und Anteil an den Bedingungen
+  warn: string[]; // Hinweise für den Nutzer
+  con: (name: string, grenze: Grenze) => void; // Bedingung eintragen
+  stand: Arbeitsstand; // das Szenario
+  eff: (i: number, anbieter: Anbieter) => number; // Preis eines Anbieters bei Ladung i, samt laufendem Abo
+  variablen: Optimierungsmodell["variables"];
   pen: number; // Aufwand je Stopp in Euro
-  model: { optimize: string; opType: string; constraints: {}; variables: {}; ints: {} };
-  fut: (c: any) => number; // Restwert je Euro Guthaben nach dem Zeitraum
-  prov: { [k: string]: any };
-  addM: (s: any, n: any) => number;
-  subStarts: any[]; // mögliche Abo-Starts
+  model: Optimierungsmodell;
+  fut: (guthaben: Guthaben) => number; // Restwert je Euro Guthaben nach dem Zeitraum
+  prov: Record<string, Anbieter>;
+  addM: (datum: string, monate: number) => number;
+  subStarts: AboStart[]; // mögliche Abo-Starts
   fixkosten: { abo: number }; // feststehende Grundgebühren
-  aboInfo: {}; // Abos je Ladung und Anbieter
-  last: any; // letzter Tag des Zeitraums
+  aboInfo: Record<string, AboVariante[]>; // Abos je Ladung und Anbieter
+  last: string; // letzter Tag des Zeitraums
   lam: number; // Gewicht des Restwerts, 0 bis 1
   ref: number; // Vergleichspreis je kWh
-  bedingungen: {};
+  bedingungen: Optimierungsmodell["constraints"];
 }
+
+// Angabe als Zahl. Fehlt sie, kommt NaN heraus, damit jeder Vergleich scheitert.
+const alsZahl = (wert: Zahl | undefined): number => Number(wert);
+
+const gutscheinzahl = (guthaben: Guthaben) => Math.max(1, alsZahl(guthaben.count) || 1);
+
+// Nennwert eines Guthabens oder aller Gutscheine zusammen, Euro.
+const gesamtWert = (guthaben: Guthaben) =>
+  guthaben.kind === "voucher" ? +guthaben.value * gutscheinzahl(guthaben) : +guthaben.value;
+
+// Stufen mit Bonus, aufsteigend nach Mindestbetrag.
+const bonusstufen = (aktion: Aktion) =>
+  (aktion.tiers || []).filter((stufe) => +stufe.reward > 0).sort((a, b) => +a.min - +b.min);
 
 // Variablen je Ladung und Anbieter: Menge, Stopps, Rabatte und Einsatz von Guthaben.
 function baueLadungen(modell: Modell) {
@@ -86,8 +150,8 @@ function baueLadungen(modell: Modell) {
       };
       model.ints[`n_${schluessel}`] = 1;
       for (const a of stand.actions) {
-        if (a.type === "cb" && a.provider === anbieterId && inWin(fahrt.date, a.from, a.to))
-          variablen[`x_${schluessel}`].obj -= +a.rate || 0;
+        if (a.type === "cb" && a.provider === anbieterId && inZeitraum(fahrt.date, a.from, a.to))
+          variablen[`x_${schluessel}`].obj -= alsZahl(a.rate) || 0;
       }
       con(`cap${schluessel}`, { max: 0 });
       con(`net${schluessel}`, { max: 0 });
@@ -98,12 +162,12 @@ function baueLadungen(modell: Modell) {
         if (
           (aktion.type || "pct") !== "pct" ||
           aktion.provider !== anbieterId ||
-          !inWin(fahrt.date, aktion.from, aktion.to) ||
-          !(+aktion.uses > 0)
+          !inZeitraum(fahrt.date, aktion.from, aktion.to) ||
+          !(alsZahl(aktion.uses) > 0)
         )
           continue;
-        const rabatt = +aktion.pct / 100;
-        const cap = Math.min(maxKwh, +aktion.capKwh || maxKwh);
+        const rabatt = alsZahl(aktion.pct) / 100;
+        const cap = Math.min(maxKwh, alsZahl(aktion.capKwh) || maxKwh);
         const aktionsSchluessel = `${i}_${aktion.id}`;
         variablen[`h_${aktionsSchluessel}`] = {
           obj: -rabatt * preis,
@@ -118,20 +182,20 @@ function baueLadungen(modell: Modell) {
         };
         model.ints[`m_${aktionsSchluessel}`] = 1;
         con(`hc${aktionsSchluessel}`, { max: 0 });
-        con(`au${aktion.id}`, { max: +aktion.uses });
+        con(`au${aktion.id}`, { max: alsZahl(aktion.uses) });
       }
 
       for (const guthaben of stand.credits) {
         if (
           guthaben.provider !== anbieterId ||
-          !inWin(fahrt.date, guthaben.from, guthaben.to) ||
+          !inZeitraum(fahrt.date, guthaben.from, guthaben.to) ||
           !(+guthaben.value > 0)
         )
           continue;
         // Gratis-Guthaben (kein bezahlter Preis) erhaelt einen winzigen Vorrang,
         // damit es immer vor bezahltem Guthaben aufgebraucht wird. Bezahltes
         // Guthaben traegt ueber fut() seinen realen Preis je Einheit.
-        const gratis = !(+guthaben.price > 0);
+        const gratis = !(alsZahl(guthaben.price) > 0);
         const guthabenSchluessel = `${i}_${guthaben.id}`;
         const cost = -1 + fut(guthaben) - (gratis ? 1e-4 : 0);
         if (guthaben.kind === "voucher") {
@@ -147,7 +211,7 @@ function baueLadungen(modell: Modell) {
           };
           model.ints[`k_${guthabenSchluessel}`] = 1;
           con(`uc${guthabenSchluessel}`, { max: 0 });
-          con(`vu${guthaben.id}`, { max: Math.max(1, +guthaben.count || 1) });
+          con(`vu${guthaben.id}`, { max: gutscheinzahl(guthaben) });
         } else {
           variablen[`u_${guthabenSchluessel}`] = { obj: cost, [`net${schluessel}`]: 1, [`cr${guthaben.id}`]: 1 };
           con(`cr${guthaben.id}`, { max: +guthaben.value });
@@ -168,13 +232,13 @@ function baueAboTarife(modell: Modell) {
     const laufzeit = Math.max(1, Math.round(+abo.months || 1));
     const fee = (+abo.fee || 0) * laufzeit;
     const forced = stand._fixB && abo.id in stand._fixB ? stand._fixB[abo.id] : null;
-    const inForced = (d) =>
+    const inForced = (d: Ladung) =>
       forced !== null &&
       forced >= 0 &&
       zeitpunkt(dem[forced].date) <= zeitpunkt(d.date) &&
       zeitpunkt(d.date) < addM(dem[forced].date, laufzeit);
-    const isFixed = (d) => (abo.activeTo && zeitpunkt(d.date) <= zeitpunkt(abo.activeTo)) || inForced(d);
-    const starts = [];
+    const isFixed = (d: Ladung) => (abo.activeTo && zeitpunkt(d.date) <= zeitpunkt(abo.activeTo)) || inForced(d);
+    const starts: number[] = [];
     if (forced !== null) {
       if (forced >= 0) {
         subStarts.push({ k: forced, sb: abo, L: laufzeit, fee, forced: true });
@@ -237,14 +301,14 @@ function baueAboTarife(modell: Modell) {
 function baueStartboni(modell: Modell) {
   const { last, lam, ref, prov, stand, dem, variablen, con, eff, maxKwh, model, aboInfo } = modell;
 
-  const futTo = (to, j) =>
+  const futTo = (to: string | undefined, j: string) =>
     !to || zeitpunkt(to) > zeitpunkt(last) ? lam * Math.min(1, ref / (+prov[j]?.price || ref)) : 0;
   for (const aktion of stand.actions.filter((a) => a.type === "first")) {
     const anbieterId = aktion.provider;
     const anbieter = prov[anbieterId];
     if (!anbieter) continue;
     const idx = dem.map((d, i) => i).filter((i) => variablen[`x_${i}_${anbieterId}`]);
-    const tiers = (aktion.tiers || []).filter((t) => +t.reward > 0).sort((x, y) => x.min - y.min);
+    const tiers = bonusstufen(aktion);
     const hoechsterBonus = Math.max(0, ...tiers.map((t) => +t.reward));
     const restwert = -1 + futTo(aktion.rewardTo, anbieterId);
     con(`fs${aktion.id}`, { max: 1 });
@@ -302,7 +366,7 @@ function baueStartboni(modell: Modell) {
         }
       }
 
-      if (inWin(fahrt.date, aktion.from, aktion.to)) {
+      if (inZeitraum(fahrt.date, aktion.from, aktion.to)) {
         tiers.forEach((stufe, stufenIndex) => {
           const stufenVariable = `z_${aktionsSchluessel}_${stufenIndex}`;
           variablen[stufenVariable] = {
@@ -350,7 +414,7 @@ function baueGuthabenFolge(modell: Modell) {
     // Kaufbares Guthaben (erwerb='kauf' mit Kaufpreis) wird NICHT automatisch greedy
     // verrechnet, sondern als Kaufentscheidung optimal eingesetzt (s. u.). Bereits
     // vorhandenes Guthaben (auch vergünstigt gekauftes) folgt dem auto-Flag.
-    const istKauf = (c: any) => c.erwerb === "kauf" && +c.price > 0;
+    const istKauf = (c: Guthaben) => c.erwerb === "kauf" && alsZahl(c.price) > 0;
     const pools = stand.credits.filter(
       (c) => c.provider === anbieterId && c.kind !== "voucher" && c.auto !== false && +c.value > 0 && !istKauf(c),
     );
@@ -377,7 +441,8 @@ function baueGuthabenFolge(modell: Modell) {
         for (const z of aboInfo[schluessel] || []) variablen[z.an][`pa1${schluessel}`] = -z.delta;
         for (const a of stand.actions) {
           if (a.provider !== anbieterId) continue;
-          if (variablen[`h_${i}_${a.id}`]) variablen[`h_${i}_${a.id}`][`pa1${schluessel}`] = -(+a.pct / 100) * preis;
+          if (variablen[`h_${i}_${a.id}`])
+            variablen[`h_${i}_${a.id}`][`pa1${schluessel}`] = -(alsZahl(a.pct) / 100) * preis;
           if (variablen[`r_${i}_${a.id}`]) variablen[`r_${i}_${a.id}`][`pa1${schluessel}`] = -1;
         }
 
@@ -395,7 +460,7 @@ function baueGuthabenFolge(modell: Modell) {
       }
 
       if (gutscheine.length) {
-        const gutscheinZahl = gutscheine.reduce((t, c) => t + Math.max(1, +c.count || 1), 0);
+        const gutscheinZahl = gutscheine.reduce((t, c) => t + gutscheinzahl(c), 0);
         const BIG = Math.max(gutscheinZahl, fahrt.S) + 1;
         const binaer = `wv_${schluessel}`;
         variablen[binaer] = {};
@@ -425,7 +490,7 @@ function baueBonusFolge(modell: Modell) {
     const anbieterId = aktion.provider;
     const anbieter = prov[anbieterId];
     if (!anbieter) continue;
-    const tiers = (aktion.tiers || []).filter((t) => +t.reward > 0).sort((x, y) => x.min - y.min);
+    const tiers = bonusstufen(aktion);
     const hoechsterBonus = Math.max(0, ...tiers.map((t) => +t.reward));
     if (!(hoechsterBonus > 0)) continue;
     dem.forEach((fahrt, i) => {
@@ -448,7 +513,7 @@ function baueBonusFolge(modell: Modell) {
       }
       for (const b of stand.actions) {
         if (b.provider === anbieterId && variablen[`h_${i}_${b.id}`])
-          variablen[`h_${i}_${b.id}`][`pr1${aktionsSchluessel}`] = -(+b.pct / 100) * preis;
+          variablen[`h_${i}_${b.id}`][`pr1${aktionsSchluessel}`] = -(alsZahl(b.pct) / 100) * preis;
       }
       for (const c of stand.credits)
         if (c.provider === anbieterId && variablen[`u_${i}_${c.id}`])
@@ -477,11 +542,11 @@ function baueKaufentscheidungen(modell: Modell) {
   // der Kaufpreis fließt dann als echte Ausgabe in die Zielfunktion ein. Ohne
   // Kaufpreis bleibt es bereits vorhandenes/kostenloses Guthaben (wie bisher).
   for (const guthaben of stand.credits) {
-    const price = +guthaben.price || 0;
+    const price = alsZahl(guthaben.price) || 0;
     if (guthaben.erwerb !== "kauf" || !(price > 0) || !(+guthaben.value > 0)) continue;
     const capName = guthaben.kind === "voucher" ? `vu${guthaben.id}` : `cr${guthaben.id}`;
     if (!bedingungen[capName]) continue; // im Planungszeitraum ohnehin nicht einsetzbar
-    const cap = guthaben.kind === "voucher" ? Math.max(1, +guthaben.count || 1) : +guthaben.value;
+    const cap = guthaben.kind === "voucher" ? gutscheinzahl(guthaben) : +guthaben.value;
     const kaufVariable = `bc_${guthaben.id}`;
     variablen[kaufVariable] = { obj: price, [`bl_${guthaben.id}`]: 1, [capName]: -cap };
     model.ints[kaufVariable] = 1;
@@ -490,27 +555,26 @@ function baueKaufentscheidungen(modell: Modell) {
   }
 }
 
-// x
 // Angaben, mit denen die Lösung in Ladungen zurückübersetzt wird.
 interface Auswertung {
-  stand: any;
-  loesung: (n: any) => number; // Wert einer Variable im besten Plan
-  fixedAbo: {};
-  aboInfo: {};
-  usedAct: {};
-  usedCredit: {};
-  bonus: {};
+  stand: Arbeitsstand;
+  loesung: (variable: string) => number; // Wert einer Variable im besten Plan
+  fixedAbo: Record<string, { sb: Abo; delta: number }>; // laufende Abos je Ladung und Anbieter
+  aboInfo: Modell["aboInfo"];
+  usedAct: Record<string, number>;
+  usedCredit: Verbrauch;
+  bonus: Bonusstand;
   summen: { cash: number };
   maxKwh: number;
-  subStarts: any[];
-  addM: (s: any, n: any) => number;
+  subStarts: AboStart[];
+  addM: Modell["addM"];
 }
 
 // Ein Tag des Plans: Ladungen je Anbieter mit Rabatten, Guthaben, Bonus und Abos.
-function werteTagAus(fahrt, i, auswertung: Auswertung) {
+function werteTagAus(fahrt: Ladung, i: number, auswertung: Auswertung): Plantag {
   const { stand, loesung, fixedAbo, aboInfo, usedAct, usedCredit, bonus, summen, maxKwh, subStarts, addM } = auswertung;
 
-  const legs = [];
+  const legs: Ladestopp[] = [];
   for (const anbieter of stand.providers) {
     const schluessel = `${i}_${anbieter.id}`;
     const x = loesung(`x_${schluessel}`);
@@ -532,20 +596,20 @@ function werteTagAus(fahrt, i, auswertung: Auswertung) {
     const aboSave = abo.reduce((t, z) => t + z.save, 0);
     const preis = pr0 - aboSave / x;
     let disc = 0;
-    const acts = [];
+    const acts: RabattNutzung[] = [];
     for (const aktion of stand.actions.filter((a) => a.provider === anbieter.id)) {
       const aktionsSchluessel = `${i}_${aktion.id}`;
       const anzahl = Math.round(loesung(`m_${aktionsSchluessel}`));
       const menge = loesung(`h_${aktionsSchluessel}`);
       if (menge > 1e-6 && anzahl > 0) {
-        const v = (menge * preis * aktion.pct) / 100;
+        const v = (menge * preis * alsZahl(aktion.pct)) / 100;
         disc += v;
         acts.push({ a: aktion, m: anzahl, h: menge, v });
         usedAct[aktion.id] = (usedAct[aktion.id] || 0) + anzahl;
       }
     }
 
-    const crs = [];
+    const crs: GuthabenNutzung[] = [];
     for (const guthaben of stand.credits.filter((c) => c.provider === anbieter.id)) {
       const guthabenSchluessel = `${i}_${guthaben.id}`;
       const genutzt = loesung(`u_${guthabenSchluessel}`);
@@ -559,14 +623,15 @@ function werteTagAus(fahrt, i, auswertung: Auswertung) {
     }
 
     let rueckzahlung = 0;
-    let first = null;
-    let rew = [];
+    let first: ErsterVorgang | null = null;
+    const rew: BonusNutzung[] = [];
     for (const aktion of stand.actions.filter((a) => a.provider === anbieter.id)) {
       const aktionsSchluessel = `${i}_${aktion.id}`;
-      if (aktion.type === "cb" && inWin(fahrt.date, aktion.from, aktion.to)) rueckzahlung += x * (+aktion.rate || 0);
+      if (aktion.type === "cb" && inZeitraum(fahrt.date, aktion.from, aktion.to))
+        rueckzahlung += x * (alsZahl(aktion.rate) || 0);
       if (aktion.type === "first") {
         if (Math.round(loesung(`f_${aktionsSchluessel}`)) === 1) {
-          const tiers = (aktion.tiers || []).filter((t) => +t.reward > 0).sort((x, y) => x.min - y.min);
+          const tiers = bonusstufen(aktion);
           const tier = tiers.find((t, l) => Math.round(loesung(`z_${aktionsSchluessel}_${l}`)) === 1);
           const got = tier ? +tier.reward : 0;
           const y = loesung(`y_${aktionsSchluessel}`);
@@ -581,8 +646,8 @@ function werteTagAus(fahrt, i, auswertung: Auswertung) {
             got,
             tierMin: tier ? +tier.min : null,
             cbFirst: stand.actions
-              .filter((c) => c.type === "cb" && c.provider === anbieter.id && inWin(fahrt.date, c.from, c.to))
-              .reduce((s, c) => s + y * (+c.rate || 0), 0),
+              .filter((c) => c.type === "cb" && c.provider === anbieter.id && inZeitraum(fahrt.date, c.from, c.to))
+              .reduce((s, c) => s + y * (alsZahl(c.rate) || 0), 0),
           };
 
           bonus[aktion.id] = bonus[aktion.id] || { got: 0, used: 0, date: fahrt.date };
@@ -634,23 +699,41 @@ function werteTagAus(fahrt, i, auswertung: Auswertung) {
   return { d: fahrt, legs, subs, pay: legs.reduce((s, l) => s + l.pay, 0) + fees };
 }
 
-function solveCore(stand, loeser) {
+// Ergebnis eines Rechenlaufs, noch ohne die schon erledigten Ladungen.
+interface Kernergebnis {
+  infeasible?: undefined;
+  days: Plantag[];
+  cash: number;
+  usedCredit: Verbrauch;
+  usedAct: Record<string, number>;
+  bonus: Bonusstand;
+  warn: string[];
+  fut: Modell["fut"];
+  later: (guthaben: Guthaben) => boolean; // gilt es über den Zeitraum hinaus?
+  ref: number;
+  objVal: number;
+}
+
+// Modell aufstellen und lösen. Mit `_relax` nur der Zielwert, null ohne Lösung.
+function solveCore(stand: Arbeitsstand & { _relax: true }, loeser: Loeser): number | null;
+function solveCore(stand: Arbeitsstand, loeser: Loeser): Kernergebnis | { infeasible: true; warn: string[] };
+function solveCore(stand: Arbeitsstand, loeser: Loeser) {
   const maxKwh = +stand.maxKwh || 60;
   const lam = +stand.lambda / 100;
   const pen = (+stand.stopCost || 0) + 0.01;
-  const dem = stand.demands
+  const dem: Ladung[] = stand.demands
     .filter((d) => d.date && demandKwh(d, stand) > 0)
-    .map((d) => ({ ...d, e: demandKwh(d, stand) }))
+    .map((d) => ({ ...d, e: demandKwh(d, stand), S: 0 }))
     .sort((a, b) => zeitpunkt(a.date) - zeitpunkt(b.date));
-  const last = stand._last;
+  const last = stand._last!;
   const prov = Object.fromEntries(stand.providers.map((p) => [p.id, p]));
-  const model = { optimize: "obj", opType: "min", constraints: {}, variables: {}, ints: {} };
+  const model: Optimierungsmodell = { optimize: "obj", opType: "min", constraints: {}, variables: {}, ints: {} };
   const bedingungen = model.constraints;
   const variablen = model.variables;
-  const con = (n, o) => {
+  const con: Modell["con"] = (n, o) => {
     bedingungen[n] = o;
   };
-  const later = (c) => !c.to || zeitpunkt(c.to) > zeitpunkt(last);
+  const later = (c: Guthaben) => !c.to || zeitpunkt(c.to) > zeitpunkt(last);
   const ref =
     stand.refPrice !== "" && stand.refPrice != null && +stand.refPrice > 0
       ? +stand.refPrice
@@ -663,25 +746,24 @@ function solveCore(stand, loeser) {
   // dagegen im Zeitraum ab, hat es keinen Zukunftswert und wird grenzkostenfrei
   // verwertet. Kaufbares Guthaben (erwerb='kauf') wird separat ueber die
   // Kaufentscheidung bepreist und behaelt die bisherige lambda-Heuristik.
-  const gesamtWert = (c) => (c.kind === "voucher" ? +c.value * Math.max(1, +c.count || 1) : +c.value);
-  const preisJeEinheit = (c) => {
+  const preisJeEinheit = (c: Guthaben) => {
     if (c.erwerb === "kauf") return null;
-    const p = +c.price || 0;
+    const p = alsZahl(c.price) || 0;
     const tv = gesamtWert(c);
     return p > 0 && tv > 0 ? p / tv : null;
   };
 
-  const fut = (c) => {
+  const fut = (c: Guthaben) => {
     if (!later(c)) return 0;
     const pu = preisJeEinheit(c);
     return pu != null ? pu : lam * Math.min(1, ref / (+prov[c.provider]?.price || ref));
   };
 
-  const warn = [];
+  const warn: string[] = [];
   if (!dem.length) return { days: [], cash: 0, usedCredit: {}, usedAct: {}, bonus: {}, warn, fut, later, ref };
   // Abos beim selben Anbieter wie ein Startbonus: Abo-Beginn außen durchprobieren (schneller und exakt)
   if (!stand._fixB) {
-    const subOk = (sb, d) =>
+    const subOk = (sb: Abo, d: Ladung) =>
       !(sb.activeTo && zeitpunkt(d.date) <= zeitpunkt(sb.activeTo)) &&
       !(sb.from && zeitpunkt(d.date) < zeitpunkt(sb.from)) &&
       !(sb.to && zeitpunkt(d.date) > zeitpunkt(sb.to));
@@ -700,9 +782,9 @@ function solveCore(stand, loeser) {
       }));
 
     if (mitStartbonus.length) {
-      let combos = [{}];
+      let combos: Array<Record<string, number>> = [{}];
       for (const e of mitStartbonus) {
-        const nx = [];
+        const nx: typeof combos = [];
         for (const c of combos) for (const o of e.opts) nx.push({ ...c, [e.id]: o });
         combos = nx;
         if (combos.length > 60) break;
@@ -712,10 +794,10 @@ function solveCore(stand, loeser) {
       const cand = combos
         .slice(0, 60)
         .map((c) => ({ c, lb: solveCore({ ...stand, _fixB: c, _relax: true }, loeser) }))
-        .filter((z) => z.lb !== null)
+        .filter((z): z is { c: Record<string, number>; lb: number } => z.lb !== null)
         .sort((a, b) => a.lb - b.lb);
 
-      let best = null;
+      let best: Kernergebnis | null = null;
       for (const z of cand) {
         if (best && z.lb >= best.objVal - 1e-6) break;
         const r = solveCore({ ...stand, _fixB: z.c }, loeser);
@@ -726,12 +808,12 @@ function solveCore(stand, loeser) {
     }
   }
 
-  const addM = (s, n) => {
+  const addM: Modell["addM"] = (s, n) => {
     const [y, m, d] = s.split("-").map(Number);
     return Date.UTC(y, m - 1 + n, d);
   };
-  const subValid = (sb) => prov[sb.provider] && sb.price !== "" && sb.price != null && !isNaN(+sb.price);
-  const fixedAbo = {};
+  const subValid = (sb: Abo) => prov[sb.provider] && sb.price !== "" && sb.price != null && !isNaN(+sb.price);
+  const fixedAbo: Auswertung["fixedAbo"] = {};
   for (const abo of stand.subs || []) {
     if (!subValid(abo)) continue;
     const laufzeit = Math.max(1, Math.round(+abo.months || 1));
@@ -750,11 +832,11 @@ function solveCore(stand, loeser) {
     });
   }
 
-  const eff = (i, p) => priceOn(p, dem[i].date) - (fixedAbo[`${i}_${p.id}`]?.delta || 0);
+  const eff: Modell["eff"] = (i, p) => priceOn(p, dem[i].date) - (fixedAbo[`${i}_${p.id}`]?.delta || 0);
 
   // ---- Abo-Tarife: Grundgebühr je Laufzeit, reduzierter kWh-Preis solange aktiv ----
-  const aboInfo = {};
-  const subStarts = [];
+  const aboInfo: Modell["aboInfo"] = {};
+  const subStarts: AboStart[] = [];
   const fixkosten = { abo: 0 };
 
   const modell: Modell = {
@@ -794,18 +876,18 @@ function solveCore(stand, loeser) {
   if (stand._relax) {
     model.ints = {};
     const rr = loeser.Solve(model);
-    return rr.feasible ? (+rr.result || 0) + fixkosten.abo : null;
+    return rr.feasible ? (rr.result || 0) + fixkosten.abo : null;
   }
 
   const res = loeser.Solve(model);
   if (!res.feasible) return { infeasible: true, warn };
-  const loesung = (n) => +(res[n] || 0);
+  const loesung = (n: string) => +(res[n] || 0);
 
   // Ergebnis aufbereiten
   const summen = { cash: 0 };
-  const usedCredit = {};
-  const usedAct = {};
-  const bonus = {};
+  const usedCredit: Verbrauch = {};
+  const usedAct: Record<string, number> = {};
+  const bonus: Bonusstand = {};
 
   const auswertung: Auswertung = {
     stand,
@@ -825,7 +907,7 @@ function solveCore(stand, loeser) {
 
   // Kaufpreis gekauften (bezahlten) Guthabens als echte Ausgabe aufschlagen.
   for (const c of stand.credits) {
-    const price = +c.price || 0;
+    const price = alsZahl(c.price) || 0;
     if (c.erwerb === "kauf" && price > 0 && loesung(`bc_${c.id}`) > 0.5) summen.cash += price;
   }
   return {
@@ -838,22 +920,22 @@ function solveCore(stand, loeser) {
     fut,
     later,
     ref,
-    objVal: (+res.result || 0) + fixkosten.abo,
+    objVal: (res.result || 0) + fixkosten.abo,
   };
 }
 
 // ---- bereits getätigte Ladevorgänge vorab verbuchen ----
-function applyFixed(st0) {
-  const stand = JSON.parse(JSON.stringify(st0));
+function applyFixed(st0: Szenario) {
+  const stand: Arbeitsstand = JSON.parse(JSON.stringify(st0));
   const prov = Object.fromEntries(stand.providers.map((p) => [p.id, p]));
   const cred = Object.fromEntries(stand.credits.map((c) => [c.id, c]));
-  const fertig = {};
-  const guthabenGenutzt = {};
-  const aktionGenutzt = {};
-  const bon = {};
-  const done = {};
-  const num = (v) => v !== "" && v != null && !isNaN(+v);
-  const list = [];
+  const fertig: Record<string, Ladestopp[]> = {};
+  const guthabenGenutzt: Verbrauch = {};
+  const aktionGenutzt: Record<string, number> = {};
+  const bon: Bonusstand = {};
+  const done: Record<string, number> = {};
+  const num = (v: Zahl | undefined) => v !== "" && v != null && !isNaN(+v);
+  const list: Array<{ d: Ladebedarf; s: NonNullable<Ladebedarf["done"]>[number] }> = [];
   stand.demands.forEach((d) =>
     (d.done || []).forEach((s) => {
       if (d.date && +s.kwh > 0 && prov[s.provider]) list.push({ d, s });
@@ -866,27 +948,27 @@ function applyFixed(st0) {
     const kwh = +ladung.kwh;
     const preis = num(ladung.price) ? +ladung.price : priceOn(anbieter, fahrt.date);
     const gross = kwh * preis;
-    let disc = 0,
-      act = null;
+    let disc = 0;
+    let act: Aktion | null = null;
     if (ladung.action) {
       const a = stand.actions.find((a) => a.id === ladung.action);
-      if (a && (a.type || "pct") === "pct" && +a.uses > 0) {
-        disc = (+a.pct / 100) * Math.min(kwh, +a.capKwh || Infinity) * preis;
-        a.uses = +a.uses - 1;
+      if (a && (a.type || "pct") === "pct" && alsZahl(a.uses) > 0) {
+        disc = (alsZahl(a.pct) / 100) * Math.min(kwh, alsZahl(a.capKwh) || Infinity) * preis;
+        a.uses = alsZahl(a.uses) - 1;
         aktionGenutzt[a.id] = (aktionGenutzt[a.id] || 0) + 1;
         act = a;
       }
     }
 
     const net = gross - disc;
-    let first = null;
+    let first: ErsterVorgang | null = null;
     for (const aktion of stand.actions.filter((a) => a.type === "first" && a.provider === anbieter.id && !done[a.id])) {
       done[aktion.id] = 1;
-      let got = 0,
-        tierMin = null;
+      let got = 0;
+      let tierMin: number | null = null;
 
-      if (inWin(fahrt.date, aktion.from, aktion.to)) {
-        for (const t of (aktion.tiers || []).filter((t) => +t.reward > 0).sort((x, y) => x.min - y.min)) {
+      if (inZeitraum(fahrt.date, aktion.from, aktion.to)) {
+        for (const t of bonusstufen(aktion)) {
           if (gross >= +t.min) {
             got = +t.reward;
             tierMin = +t.min;
@@ -898,7 +980,7 @@ function applyFixed(st0) {
       first = { a: aktion, kwh, cost: gross, got, tierMin, cbFirst: 0 };
     }
 
-    let crUse = null;
+    let crUse: ({ kind: "bonus" } & BonusNutzung) | ({ kind: "credit" } & GuthabenNutzung) | null = null;
     const lim = num(ladung.amt) ? +ladung.amt : Infinity;
     if (ladung.credit && ladung.credit.startsWith("bonus:")) {
       const id = ladung.credit.slice(6);
@@ -906,13 +988,13 @@ function applyFixed(st0) {
       if (b && first?.a.id !== id) {
         const u = Math.max(0, Math.min(b.got - b.used, net, lim));
         b.used += u;
-        crUse = { kind: "bonus", a: stand.actions.find((a) => a.id === id), u };
+        crUse = { kind: "bonus", a: stand.actions.find((a) => a.id === id)!, u };
       }
     } else if (ladung.credit && cred[ladung.credit] && cred[ladung.credit].provider === anbieter.id) {
       const guthaben = cred[ladung.credit];
       const zaehler = (guthabenGenutzt[guthaben.id] = guthabenGenutzt[guthaben.id] || { amt: 0, cnt: 0 });
       if (guthaben.kind === "voucher") {
-        if (Math.max(1, +guthaben.count || 1) - zaehler.cnt > 0) {
+        if (gutscheinzahl(guthaben) - zaehler.cnt > 0) {
           const u = Math.max(0, Math.min(+guthaben.value, net, lim));
           zaehler.amt += u;
           zaehler.cnt += 1;
@@ -926,8 +1008,8 @@ function applyFixed(st0) {
     }
 
     const rueckzahlung = stand.actions
-      .filter((a) => a.type === "cb" && a.provider === anbieter.id && inWin(fahrt.date, a.from, a.to))
-      .reduce((t, a) => t + kwh * (+a.rate || 0), 0);
+      .filter((a) => a.type === "cb" && a.provider === anbieter.id && inZeitraum(fahrt.date, a.from, a.to))
+      .reduce((t, a) => t + kwh * (alsZahl(a.rate) || 0), 0);
     if (first) first.cbFirst = rueckzahlung;
     const pay = Math.max(0, net - (crUse?.u || 0)) - rueckzahlung;
     (fertig[fahrt.id] = fertig[fahrt.id] || []).push({
@@ -957,8 +1039,8 @@ function applyFixed(st0) {
       ? {
           ...guthaben,
           price: 0,
-          count: Math.max(0, Math.max(1, +guthaben.count || 1) - zaehler.cnt),
-          value: Math.max(1, +guthaben.count || 1) - zaehler.cnt > 0 ? guthaben.value : 0,
+          count: Math.max(0, gutscheinzahl(guthaben) - zaehler.cnt),
+          value: gutscheinzahl(guthaben) - zaehler.cnt > 0 ? guthaben.value : 0,
         }
       : { ...guthaben, price: 0, value: Math.max(0, +guthaben.value - zaehler.amt) };
   });
@@ -996,7 +1078,7 @@ function applyFixed(st0) {
   return { st: stand, fx: fertig, cu: guthabenGenutzt, au: aktionGenutzt, bon };
 }
 
-function solvePlan(st0, loeser) {
+function solvePlan(st0: Szenario, loeser: Loeser): Planergebnis {
   const dates = st0.demands
     .filter((d) => d.date)
     .map((d) => d.date)
@@ -1009,7 +1091,7 @@ function solvePlan(st0, loeser) {
   const ergebnis = solveCore(stand, loeser);
   if (ergebnis.infeasible) return ergebnis;
   const { fut, later } = ergebnis;
-  const days = [];
+  const days: Plantag[] = [];
   let base = 0;
   let kwh = 0;
   let cash = ergebnis.cash;
@@ -1042,10 +1124,9 @@ function solvePlan(st0, loeser) {
   let vorhandenKosten = 0;
   for (const guthaben of st0.credits) {
     if (guthaben.erwerb === "kauf") continue;
-    const price = +guthaben.price || 0;
+    const price = alsZahl(guthaben.price) || 0;
     if (!(price > 0)) continue;
-    const gesamtwert =
-      guthaben.kind === "voucher" ? +guthaben.value * Math.max(1, +guthaben.count || 1) : +guthaben.value;
+    const gesamtwert = gesamtWert(guthaben);
     if (!(gesamtwert > 0)) continue;
     if (!later(guthaben)) continue; // laeuft im Zeitraum ab -> Einsatz ist Restverwertung, kostet nichts
     const used = (pre.cu[guthaben.id]?.amt || 0) + (ergebnis.usedCredit[guthaben.id]?.amt || 0);
@@ -1055,12 +1136,12 @@ function solvePlan(st0, loeser) {
   }
 
   const credits = st0.credits.map((guthaben) => {
-    const total = guthaben.kind === "voucher" ? +guthaben.value * Math.max(1, +guthaben.count || 1) : +guthaben.value;
+    const total = gesamtWert(guthaben);
     const used = (pre.cu[guthaben.id]?.amt || 0) + (ergebnis.usedCredit[guthaben.id]?.amt || 0);
     const cnt = (pre.cu[guthaben.id]?.cnt || 0) + (ergebnis.usedCredit[guthaben.id]?.cnt || 0);
     // Kaufbares Guthaben, das NICHT gekauft wird (nichts eingesetzt), ist kein
     // Bestand: es zaehlt weder zum Restguthaben noch zum Verfall.
-    const kaufNichtGekauft = guthaben.erwerb === "kauf" && (+guthaben.price || 0) > 0 && used <= 0.005;
+    const kaufNichtGekauft = guthaben.erwerb === "kauf" && (alsZahl(guthaben.price) || 0) > 0 && used <= 0.005;
     let lost = 0,
       keep = 0;
 
@@ -1068,7 +1149,7 @@ function solvePlan(st0, loeser) {
       keep = 0;
       lost = 0;
     } else if (guthaben.kind === "voucher") {
-      const left = Math.max(1, +guthaben.count || 1) - cnt;
+      const left = gutscheinzahl(guthaben) - cnt;
       lost += cnt * +guthaben.value - used;
       if (later(guthaben)) {
         keep = left * +guthaben.value;
@@ -1092,9 +1173,9 @@ function solvePlan(st0, loeser) {
       keep,
       cnt,
       futVal: keep * fut(guthaben),
-      price: +guthaben.price || 0,
+      price: alsZahl(guthaben.price) || 0,
       kauf: guthaben.erwerb === "kauf",
-      bought: guthaben.erwerb === "kauf" && (+guthaben.price || 0) > 0 && used > 0.005,
+      bought: guthaben.erwerb === "kauf" && (alsZahl(guthaben.price) || 0) > 0 && used > 0.005,
     };
   });
 
@@ -1146,9 +1227,15 @@ function solvePlan(st0, loeser) {
   };
 }
 
-function splitSessions(menge, stopps, acts, maxKwh, first) {
+function splitSessions(
+  menge: number,
+  stopps: number,
+  acts: RabattNutzung[],
+  maxKwh: number,
+  first: ErsterVorgang | null,
+): Sitzung[] {
   // konkrete Ladestopps: erster Ladevorgang und Aktions-Stopps zuerst, Rest gleichmäßig
-  const teile = [];
+  const teile: Sitzung[] = [];
   if (first && first.kwh > 1e-6) {
     teile.push({ kwh: first.kwh, first, fixed: true });
     menge -= first.kwh;
@@ -1176,11 +1263,11 @@ function splitSessions(menge, stopps, acts, maxKwh, first) {
   return teile.filter((z) => z.kwh > 1e-6);
 }
 
-const gerundet = (v) => Math.round(v * 10) / 10;
+const gerundet = (v: number) => Math.round(v * 10) / 10;
 
-function fmtD(s) {
-  const [y, m, d] = s.split("-");
+function fmtD(s: string) {
+  const [, m, d] = s.split("-");
   return `${d}.${m}.`;
 }
 
-export { solvePlan, applyFixed, priceOn, demandKwh };
+export { solvePlan, applyFixed };

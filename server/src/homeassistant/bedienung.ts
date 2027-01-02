@@ -7,6 +7,7 @@
 // Alarmanlage stehen nicht zur Wahl, auch nicht über eine Regel, die sie schaltet.
 // Alle Befehle laufen über dieselben Wege wie in der Oberfläche, mit deren Grenzen.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { bausteinStand, schalteBaustein } from "../geraete/bausteine/bausteine.js";
 import { beschreibungZu, istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { istSystem, SYSTEMNAME, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
@@ -291,8 +292,8 @@ export function baueBefehle(geraete: Set<string>, ziel: SystemArt = "homeassista
           try {
             await schalteBaustein(quelle, schluessel, soll);
             return { ok: true };
-          } catch (e: any) {
-            return { ok: false, error: e?.message ?? String(e) };
+          } catch (e) {
+            return { ok: false, error: meldungVon(e) };
           }
         };
         if (befehl.art === "schalter") {
@@ -569,8 +570,8 @@ export async function fuehreAus(
       let antwort: Antwort;
       try {
         antwort = await befehl.tue(text0, teil);
-      } catch (e: any) {
-        antwort = { ok: false, error: e?.message ?? String(e) };
+      } catch (e) {
+        antwort = { ok: false, error: meldungVon(e) };
       }
 
       const text =

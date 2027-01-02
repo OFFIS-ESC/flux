@@ -3,6 +3,7 @@
 
 // Schnittstellen zum Verwalten der Strom-, Gas- und Wasserzähler und zum Eintragen eines Zählerwechsels.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import { neuRechnen } from "../waerme/brennstoff.js";
 import { getSources } from "../poller.js";
@@ -18,14 +19,14 @@ const stelle = (id: unknown): z.Stelle => {
 };
 
 // Gasverbrauch aus Ablesungen hängt von den eingetragenen Wechseln ab.
-const tue = (f: (b: any) => object | void) => (req: { body?: any }, res: any) => {
+const tue = (f: (b: any) => object | void) => (req: { body?: unknown }, res: any) => {
   try {
     const r = f(req.body ?? {}) ?? {};
     neuRechnen();
     vergleichNeu();
     res.json({ ok: true, ...r });
-  } catch (e: any) {
-    res.status(400).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: meldungVon(e) });
   }
 };
 

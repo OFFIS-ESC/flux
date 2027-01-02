@@ -19,6 +19,7 @@
 // Sollwerte nur protokolliert, nicht gesendet. Erst nach Scharfschalten werden
 // echte Schreibbefehle an die Wechselrichter geschickt.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { behoben, erklaere, stoerung, mitTechnik } from "../betrieb/stoerungen.js";
 import type { LppControlConfig, LppInverter } from "../types.js";
 import * as db from "../db.js";
@@ -212,8 +213,8 @@ async function gibFrei(inverter: LppInverter[]): Promise<void> {
     try {
       await setInverter(inv, 100);
       addLog({ scharf: true, text: `${inv.name} freigegeben (100%), Umsetzung ausgeschaltet` });
-    } catch (e: any) {
-      addLog({ scharf: true, text: `${inv.name} freigeben`, fehler: e?.message ?? String(e) });
+    } catch (e) {
+      addLog({ scharf: true, text: `${inv.name} freigeben`, fehler: meldungVon(e) });
     }
   }
 }
@@ -499,7 +500,7 @@ async function sendeGeaenderte(grund: string): Promise<void> {
         await setInverter(inv, soll);
         letztGesendet.set(inv.id, soll);
         behoben(`lpp:${inv.id}`);
-      } catch (fehler: any) {
+      } catch (fehler) {
         const erklaerung = erklaere(fehler);
         stoerung(`lpp:${inv.id}`, {
           stufe: "fehler",
@@ -513,7 +514,7 @@ async function sendeGeaenderte(grund: string): Promise<void> {
         addLog({
           scharf: true,
           text: `${inv.name} auf ${soll}% (${grund})`,
-          fehler: fehler?.message ?? String(fehler),
+          fehler: meldungVon(fehler),
         });
         continue;
       }
@@ -545,8 +546,8 @@ export async function testInverterWrite(
     await setInverter(inv, begrenzt);
     addLog({ scharf: true, text });
     return { ok: true, text };
-  } catch (e: any) {
-    const fehler = e?.message ?? String(e);
+  } catch (e) {
+    const fehler = meldungVon(e);
     addLog({ scharf: true, text, fehler });
     return { ok: false, text, fehler };
   }

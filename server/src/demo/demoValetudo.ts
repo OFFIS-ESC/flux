@@ -14,7 +14,7 @@ const TEMPO = 1.1,
 
 // Ein Roboter im Speicher. `antworte` nimmt Anfragen wie die des Geräts entgegen.
 export class ValetudoRobo {
-  befehle: Array<{ pfad: string; body: any }> = [];
+  befehle: Array<{ pfad: string; body: unknown }> = [];
   status = "docked";
   flag = "none";
   dock = "idle";
@@ -37,7 +37,7 @@ export class ValetudoRobo {
     "cleaning/sensor": 300,
   };
   raeume: typeof DEMO_RAEUME;
-  private ebene: any[] | null = null;
+  private ebene: unknown[] | null = null;
   constructor(
     readonly host: string,
     geschoss: "eg" | "og1",
@@ -82,7 +82,7 @@ export class ValetudoRobo {
       this.laedt = true;
     }
   }
-  private attribute(): any[] {
+  private attribute(): unknown[] {
     return [
       {
         __class: "StatusStateAttribute",
@@ -118,7 +118,7 @@ export class ValetudoRobo {
 
     return punkte;
   }
-  private karte(): any {
+  private karte(): unknown {
     this.ebene ??= this.raeume.map((raum, i) => {
       const punkte = raum.punkte.map((q): Punkt => this.cm(q));
       const umriss = rahmen([punkte])!;

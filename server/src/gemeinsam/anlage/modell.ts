@@ -1790,7 +1790,7 @@ const liesStraenge = (liste: any[]): Strang[] =>
 
 // Modell aus der Datenbank oder einer Anfrage einlesen und prüfen. Wirft nie, im Zweifel ist das Ergebnis leer.
 export function lesAnlage(roh: unknown): Anlage {
-  const eingabe = (roh && typeof roh === "object" ? roh : {}) as Record<string, any>;
+  const eingabe = (roh && typeof roh === "object" ? roh : {}) as Record<string, unknown>;
   const ids = new Set<string>();
   const teile: Teil[] = [];
   const aufbauten = liesAufbauten(eingabe.aufbauten);

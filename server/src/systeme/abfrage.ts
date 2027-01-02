@@ -4,6 +4,7 @@
 // Hält die Werte von ioBroker oder openHAB aktuell: einmal alles lesen, danach alle paar Sekunden
 // nachfragen. Was die beiden unterscheidet, steht in iobroker.ts und openhab.ts.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { DEMO } from "../config.js";
 import { erklaere } from "../betrieb/fehlertexte.js";
 import { behoben, mitTechnik, stoerung } from "../betrieb/stoerungen.js";
@@ -87,7 +88,7 @@ export abstract class Abfrage {
   }
   protected abstract hole(): Promise<void>; // alles lesen: Stammdaten und Werte
   protected abstract frische(): Promise<void>; // nur Werte nachlesen
-  protected abstract sendeBefehl(s: Stamm, service: string, w: Record<string, any>): Promise<void>;
+  protected abstract sendeBefehl(s: Stamm, service: string, w: Record<string, unknown>): Promise<void>;
   abstract eigen(id: string): boolean;
   protected nimm(id: string): Zustand | undefined {
     return this.zustaende.get(id);
@@ -95,7 +96,7 @@ export abstract class Abfrage {
 
   // Neuer Wert. `am` ist die eigene Uhr beim ersten Bemerken einer Meldung, damit eine falsch gehende Uhr drüben nichts
   // ausmacht.
-  protected setze(id: string, state: string, attributes: Record<string, any>, ts?: number): void {
+  protected setze(id: string, state: string, attributes: Record<string, unknown>, ts?: number): void {
     const alt = this.zustaende.get(id);
     const neu = !!alt && (ts != null ? Date.parse(alt.last_updated) !== ts : alt.state !== state);
     const stamm = this.stamm.get(id);
@@ -156,9 +157,9 @@ export abstract class Abfrage {
       this.fehlschlaege = 0;
       this.pause = TAKT;
       behoben(`system_${this.art}`);
-    } catch (fehler: any) {
+    } catch (fehler) {
       if (nummer !== this.nr) return;
-      this.fehler = fehler?.message ?? String(fehler);
+      this.fehler = meldungVon(fehler);
       this.fehlschlaege++;
       // Ein einzelner Aussetzer ist noch kein Ausfall. Danach lieber kein Wert als ein alter.
       if (this.fehlschlaege >= 3 || !this.bereit) {
@@ -225,7 +226,7 @@ export abstract class Abfrage {
       })
       .sort((a, b) => a.name.localeCompare(b.name, "de"));
   }
-  private async schalte(id: string, _domain: string, service: string, werte: Record<string, any>): Promise<void> {
+  private async schalte(id: string, _domain: string, service: string, werte: Record<string, unknown>): Promise<void> {
     const stamm = this.stamm.get(id);
     if (!stamm || fehlt(this.zustaende.get(id)) || !["switch", "light", "cover"].includes(domaene(stamm))) {
       throw new Error(`${id} lässt sich nicht schalten`);

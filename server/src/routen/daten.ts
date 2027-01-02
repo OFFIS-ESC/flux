@@ -3,6 +3,7 @@
 
 // Schnittstellen zum Sichern, Einlesen und Ansehen von Einstellungen und Messwerten.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import {
   applyDataImport,
@@ -72,7 +73,7 @@ router.post("/api/settings/import", (req, res) => {
     if (sel.includes("quellen") && Array.isArray(obj.sections?.quellen)) {
       let candidate = obj.sections.quellen;
       if (mode === "merge") {
-        const byId = new Map(getSources().map((x: any) => [x.id, x]));
+        const byId = new Map(getSources().map((x) => [x.id, x]));
         for (const x of candidate) byId.set(x.id, x);
         candidate = [...byId.values()];
       }
@@ -217,8 +218,8 @@ router.get("/api/data/day", (req, res) => {
   }
   try {
     res.json({ ok: true, ...dayDetail(date), labels: DATA_TABLE_LABELS });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -240,8 +241,8 @@ router.post("/api/data/delete", (req, res) => {
 router.get("/api/data/sql/schema", (_req, res) => {
   try {
     res.json({ ok: true, schema: sqlSchema() });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -263,7 +264,7 @@ router.post("/api/data/sql", (req, res) => {
       db.addLog(db.LOG_LEVELS.warn, "sql", `SQL-Eingriff: ${result.changes} Zeile(n) betroffen | ${sql.slice(0, 200)}`);
     }
     res.json({ ok: true, ...result });
-  } catch (e: any) {
-    res.status(400).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: meldungVon(e) });
   }
 });

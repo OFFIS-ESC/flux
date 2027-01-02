@@ -111,7 +111,7 @@ export function packe(
 // Cloud samt zwei Robotern im Speicher. `antworte` nimmt Anfragen wie die des Herstellers entgegen.
 export class SaugerCloud {
   geraete: Emu[];
-  befehle: Array<{ did: string; method: string; params: any }> = [];
+  befehle: Array<{ did: string; method: string; params: unknown }> = [];
   passwort: string | null = null;
   offline = new Set<string>();
   verlauf: any[] = [];
@@ -193,7 +193,7 @@ export class SaugerCloud {
       "6.3": JSON.stringify([`lauf/${emu.did}`]),
     };
   }
-  private tue(emu: Emu, eingabe: any): any {
+  private tue(emu: Emu, eingabe: any): unknown {
     const ein = (n: number) => eingabe.in?.find((x: any) => x.piid === n)?.value;
     this.rechne(emu);
     switch (`${eingabe.siid}.${eingabe.aiid}`) {

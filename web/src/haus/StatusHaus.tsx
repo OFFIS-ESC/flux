@@ -4,6 +4,12 @@
 // Bedienung der Haustechnik: Homematic (Alarm, Schloss, Rollläden, Raumklima),
 // Hue-Leuchten, Klimageräte und Lüftung.
 
+import type {
+  HomematicWert,
+  HueGeraet,
+  Klimaanlage,
+  Lueftung as Lueftungsanlage,
+} from "../../../server/src/gemeinsam/geraete/zustand";
 import { beschreibungZu } from "../../../server/src/geraete/bausteine/beschreibungen";
 import { allgemeine, hauptschalter, punktText, type GeraeteStand } from "./geraeteStand";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -106,19 +112,6 @@ function Klapp({ titel, offen = false, children }: { titel: string; offen?: bool
 }
 
 // ---- Homematic ---------------------------------------------------------------
-interface Ccu {
-  id: string;
-  name: string;
-  room?: string;
-  kind: string;
-  datapoint: string;
-  wert: number | boolean | string | null;
-  einheit?: string;
-  schaltbar?: boolean;
-  sourceId: string;
-  istGruppe?: boolean;
-}
-
 interface Alarm {
   modus: string;
   ausgeloest?: boolean;
@@ -138,10 +131,10 @@ const MODI = [
 ];
 
 function Homematic({ melde }: { melde: Melde }) {
-  const { liste, extra, merke, vergiss, nachladen, laden } = useGeraete<Ccu>("api/ccu/devices", (d) => d.id);
+  const { liste, extra, merke, vergiss, nachladen, laden } = useGeraete<HomematicWert>("api/ccu/devices", (d) => d.id);
   const [modusZiel, setModusZiel] = useState<{ v: string; t: number } | null>(null);
   if (!liste) return null;
-  const schalte = async (d: Ccu, wert: boolean | number | string) => {
+  const schalte = async (d: HomematicWert, wert: boolean | number | string) => {
     if (wert !== "stop") merke(d, { wert });
     const r = await sende("api/ccu/switch", { sourceId: d.sourceId, iseId: d.id, wert });
     if (!r.ok) {
@@ -175,10 +168,10 @@ function Homematic({ melde }: { melde: Melde }) {
     );
   };
 
-  const art = (k: string, f: (d: Ccu) => boolean = () => true) =>
+  const art = (k: string, f: (d: HomematicWert) => boolean = () => true) =>
     liste.filter((d) => d.kind === k && f(d)).sort(raumSort);
 
-  const rollladen = (zentrale: Ccu) => {
+  const rollladen = (zentrale: HomematicWert) => {
     const pos = typeof zentrale.wert === "number" ? Math.round(zentrale.wert) : null;
     const geraetename = zentrale.istGruppe
       ? zentrale.name
@@ -480,26 +473,6 @@ function Homematic({ melde }: { melde: Melde }) {
 }
 
 // ---- Philips Hue ---------------------------------------------------------------
-interface Hue {
-  serviceId: string;
-  name: string;
-  kind: string;
-  room?: string;
-  sourceId: string;
-  on?: boolean;
-  brightness?: number;
-  hatDimmen?: boolean;
-  hatFarbe?: boolean;
-  colorX?: number;
-  colorY?: number;
-  motion?: boolean | null;
-  temperature?: number;
-  lightLevel?: number;
-  batteryLevel?: number;
-  unreachable?: boolean;
-  enabled?: boolean;
-}
-
 // CIE-xy und RGB ineinander umrechnen (vereinfacht, für die Farbwahl genau genug).
 function xyToHex(x: number, y: number): string {
   if (y <= 0) return "#ffffff";
@@ -559,12 +532,12 @@ function Farbwahl({ wert, onSenden }: { wert: string; onSenden: (v: string) => v
 }
 
 function Licht({ melde }: { melde: Melde }) {
-  const { liste, merke, vergiss, nachladen } = useGeraete<Hue>("api/hue/devices", (d) => d.serviceId);
+  const { liste, merke, vergiss, nachladen } = useGeraete<HueGeraet>("api/hue/devices", (d) => d.serviceId);
   if (!liste?.length) return null;
   const lampen = liste.filter((d) => d.kind === "light");
   const sensoren = liste.filter((d) => d.kind !== "light").sort(raumSort);
   const eingeschaltetZahl = lampen.filter((d) => d.on).length;
-  const schalte = async (d: Hue, p: { on?: boolean; brightness?: number; colorX?: number; colorY?: number }) => {
+  const schalte = async (d: HueGeraet, p: { on?: boolean; brightness?: number; colorX?: number; colorY?: number }) => {
     const on = p.on ?? d.on ?? true;
     merke(d, { ...p, on });
     const r = await sende("api/hue/switch", { sourceId: d.sourceId, serviceId: d.serviceId, on, ...p });
@@ -575,7 +548,7 @@ function Licht({ melde }: { melde: Melde }) {
     nachladen();
   };
 
-  const wert = (d: Hue) => {
+  const wert = (d: HueGeraet) => {
     if (d.enabled === false) return "ausgeschaltet";
     if (d.kind === "motion") return d.motion == null ? "–" : d.motion ? "Bewegung" : "ruhig";
     if (d.kind === "temperature") return d.temperature != null ? `${zahlText(d.temperature, 1)} °C` : "–";
@@ -660,21 +633,6 @@ function Licht({ melde }: { melde: Melde }) {
 }
 
 // ---- Klimageräte ---------------------------------------------------------------
-interface Ac {
-  sourceId: string;
-  ok: boolean;
-  power?: boolean;
-  mode?: string;
-  temp?: number;
-  roomTemp?: number;
-  fan?: string;
-  vane?: string;
-  wideVane?: string;
-  action?: string;
-  compressorFrequency?: number;
-  label?: string;
-}
-
 const AC_MODUS = [
   { v: "AUTO", l: "Auto" },
   { v: "HEAT", l: "Heizen" },
@@ -706,9 +664,9 @@ const BREIT = [
 ];
 
 function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
-  const { liste, merke, vergiss, nachladen } = useGeraete<Ac>("api/klima/devices", (d) => d.sourceId);
-  const setze = async (d: Ac, feld: keyof Ac, wert: string | number | boolean) => {
-    merke(d, { [feld]: wert } as Partial<Ac>);
+  const { liste, merke, vergiss, nachladen } = useGeraete<Klimaanlage>("api/klima/devices", (d) => d.sourceId);
+  const setze = async (d: Klimaanlage, feld: keyof Klimaanlage, wert: string | number | boolean) => {
+    merke(d, { [feld]: wert } as Partial<Klimaanlage>);
     const r = await sende("api/klima/set", { sourceId: d.sourceId, feld, wert });
     if (!r.ok) {
       vergiss(d);
@@ -805,24 +763,9 @@ function Klima({ quellen, melde }: { quellen: string[]; melde: Melde }) {
 }
 
 // ---- Lüftung -------------------------------------------------------------------
-interface Vallox {
-  sourceId: string;
-  ok: boolean;
-  on?: boolean;
-  speed?: number;
-  heating?: boolean;
-  fault?: boolean;
-  serviceNeeded?: boolean;
-  tempInside?: number;
-  tempOutside?: number;
-  tempIncoming?: number;
-  tempExhaust?: number;
-  label?: string;
-}
-
 function Lueftung({ quellen, melde }: { quellen: string[]; melde: Melde }) {
-  const { liste, merke, vergiss, nachladen } = useGeraete<Vallox>("api/vallox/devices", (d) => d.sourceId);
-  const setze = async (d: Vallox, feld: "power" | "speed", wert: boolean | number) => {
+  const { liste, merke, vergiss, nachladen } = useGeraete<Lueftungsanlage>("api/vallox/devices", (d) => d.sourceId);
+  const setze = async (d: Lueftungsanlage, feld: "power" | "speed", wert: boolean | number) => {
     merke(d, feld === "power" ? { on: wert === true } : { speed: Number(wert) });
     const r = await sende("api/vallox/set", { sourceId: d.sourceId, feld, wert });
     if (!r.ok) {

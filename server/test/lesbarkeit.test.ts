@@ -13,6 +13,7 @@ import { dateien } from "../doku/erzeuge.js";
 const LANGE_ZEILEN = 449; // über 120 Zeichen, meist ein langer Text
 const LANGE_FUNKTIONEN = 97; // über 200 Zeilen
 
+const UNGENAUE_TYPEN = 470; // `any`, es schaltet die Typprüfung ab
 const KURZE_NAMEN = 0; // ein oder zwei Zeichen in Blöcken über 10 Zeilen
 
 // Erlaubt sind gängige Abkürzungen, Zähler und Koordinaten.
@@ -91,6 +92,26 @@ test("Keine neuen Zeilen über 120 Zeichen", () => {
 test("Keine neuen Funktionen über 200 Zeilen", () => {
   const lang = alle.flatMap(langeFunktionen);
   assert.ok(lang.length <= LANGE_FUNKTIONEN, `${lang.length} statt höchstens ${LANGE_FUNKTIONEN}:\n${lang.join("\n")}`);
+});
+
+test("Kein neues any", () => {
+  const ungenau = alle.flatMap((f) => {
+    const quelle = ts.createSourceFile(f, lies(f), ts.ScriptTarget.Latest, true);
+    const stellen: string[] = [];
+    const suche = (n: ts.Node) => {
+      if (n.kind === ts.SyntaxKind.AnyKeyword) {
+        stellen.push(`${f}:${quelle.getLineAndCharacterOfPosition(n.getStart()).line + 1}`);
+      }
+      ts.forEachChild(n, suche);
+    };
+    suche(quelle);
+    if (quelle.text.includes("@ts-" + "nocheck")) stellen.push(`${f}: Typprüfung abgeschaltet`);
+    return stellen;
+  });
+  assert.ok(
+    ungenau.length <= UNGENAUE_TYPEN,
+    `${ungenau.length} statt höchstens ${UNGENAUE_TYPEN}. Nimm den genauen Typ oder unknown:\n${ungenau.join("\n")}`,
+  );
 });
 
 test("Gemeinsame Dateien brauchen nichts aus Server oder Oberfläche", () => {

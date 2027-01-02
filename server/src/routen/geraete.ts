@@ -3,6 +3,8 @@
 
 // Schnittstellen für Geräte: Wallbox, Fahrzeug, Lüftung, Klima, MQTT, Smart Meter Gateway und weitere.
 
+import type { Tankstelle } from "../gemeinsam/geraete/zustand.js";
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { bausteinStand, schalteBaustein } from "../geraete/bausteine/bausteine.js";
 import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { Router } from "express";
@@ -108,8 +110,8 @@ router.post("/api/bausteine/schalten", async (req, res) => {
   try {
     await schalteBaustein(quelle, String(befehl), wert);
     res.json({ ok: true });
-  } catch (e: any) {
-    res.json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -356,7 +358,7 @@ router.get("/api/vehicle/devices", (req, res) => {
 router.get("/api/vehicle/raw", (req, res) => {
   const sourceId = typeof req.query?.sourceId === "string" ? req.query.sourceId : "";
   const s = getPleosState(sourceId);
-  res.json({ ok: true, raw: (s as any)?.raw ?? null, stand: s?.ts ?? null });
+  res.json({ ok: true, raw: s?.raw ?? null, stand: s?.ts ?? null });
 });
 
 router.get("/api/vehicle/track", (req, res) => {
@@ -382,7 +384,7 @@ router.get("/api/fuel/devices", (_req, res) => {
   // etwa in der Regel-Auswahl und im Kachel-Dialog. Der Preis-State wird, sobald
   // vorhanden, dazugemischt.
   // Je konfigurierter Tankstelle ein Device (zusammengesetzter Key src.id::stationId).
-  const devices: any[] = [];
+  const devices: Array<Tankstelle & { persist: boolean; ts?: number }> = [];
   for (const quelle of getSources().filter((x) => x.role === "fuel" && x.enabled !== false)) {
     const stationen = parseStationIds(quelle);
     const mehrere = stationen.length > 1;
@@ -458,7 +460,7 @@ router.get("/api/prusa/devices", (_req, res) => {
     // Die Schaltbarkeit ist bereits im State-Objekt des Druckers hinterlegt
     // (switchable + switchVia + switchState), inkl. der Auflösung über eine
     // verlinkte Leistungsquelle (powerSourceId). Diese direkt nutzen.
-    const stateSrc = fullState.sources?.find((x: any) => x.key === drucker.sourceId) as any;
+    const stateSrc = fullState.sources?.find((x) => x.key === drucker.sourceId) as any;
     let switchSourceId: string | undefined;
     let switchState: boolean | null | undefined;
     if (stateSrc?.switchable && stateSrc?.switchVia) {

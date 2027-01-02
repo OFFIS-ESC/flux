@@ -3,6 +3,7 @@
 
 // Saugroboter abfragen und steuern: Zustand, Karte, Start einer Reinigung, Warteschlange, Wochenplan und Aufzeichnung
 // der Fahrten.
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import * as db from "../db.js";
 import { sendNtfy } from "../nutzer/notify.js";
 import type { SourceConfig } from "../quellen/sources.js";
@@ -206,8 +207,8 @@ export async function pollSauger(quelle: SourceConfig, sofort = false): Promise<
   if (!sofort && !aktiv && Date.now() - roboter.am < roboter.a.ruheMs && !roboter.fehler) return stand(quelle);
   try {
     await liesWerte(quelle, roboter);
-  } catch (e: any) {
-    roboter.fehler = e?.message ?? String(e);
+  } catch (e) {
+    roboter.fehler = meldungVon(e);
     roboter.offline = e instanceof NichtErreichbar;
     throw e;
   }
@@ -225,8 +226,8 @@ export async function pollSauger(quelle: SourceConfig, sofort = false): Promise<
         roboter.weg = lauf.weg;
       }
       roboter.karteFehler = null;
-    } catch (e: any) {
-      roboter.karteFehler = e?.message ?? String(e);
+    } catch (e) {
+      roboter.karteFehler = meldungVon(e);
     }
   }
 
@@ -236,7 +237,7 @@ export async function pollSauger(quelle: SourceConfig, sofort = false): Promise<
       db.addLog(
         db.LOG_LEVELS.warn,
         "sauger",
-        `„${quelle.label}“: Der Verlauf ließ sich nicht abrufen: ${e?.message ?? e}`,
+        `„${quelle.label}“: Der Verlauf ließ sich nicht abrufen: ${meldungVon(e)}`,
       ),
     );
   }
@@ -470,11 +471,11 @@ export async function reinige(auswahl: Auswahl, name: string | null = null, wart
           true,
           `ist gestartet${await fahre(quelle, roboter, abschnitteFuer(zuordnung(quelle.id, roboter), raeume), auftrag, name)}`,
         );
-      } catch (e: any) {
+      } catch (e) {
         if (warten && e instanceof Belegt) {
           reihe();
         } else {
-          gib(false, e?.message ?? String(e));
+          gib(false, meldungVon(e));
         }
       }
     }),
@@ -509,8 +510,8 @@ async function arbeiteAb(quelle: SourceConfig, roboter: Robo): Promise<void> {
         wartend.name,
       );
       return;
-    } catch (e: any) {
-      melde(`„${quelle.label}“: „${wartend.name ?? ARTEN[wartend.auswahl.art]}“ startet nicht. ${e?.message ?? e}`);
+    } catch (e) {
+      melde(`„${quelle.label}“: „${wartend.name ?? ARTEN[wartend.auswahl.art]}“ startet nicht. ${meldungVon(e)}`);
     }
   }
 }
@@ -534,8 +535,8 @@ export async function befehl(id: string, eingabe: unknown): Promise<Antwort> {
     await pause(1200);
     await pollSauger(quelle, true);
     return { ok: true, text: "" };
-  } catch (e: any) {
-    return { ok: false, text: e?.message ?? String(e), roboter: quelle.label };
+  } catch (e) {
+    return { ok: false, text: meldungVon(e), roboter: quelle.label };
   }
 }
 
@@ -582,8 +583,8 @@ export async function speichereZonen(id: string, neu: Zonen): Promise<Antwort> {
     roboter.karte = { ...karte, zonen: zonen };
     roboter.karteAm = Date.now() - KARTE_MS + 30_000;
     return { ok: true, text: "" };
-  } catch (e: any) {
-    return { ok: false, text: e?.message ?? String(e) };
+  } catch (e) {
+    return { ok: false, text: meldungVon(e) };
   }
 }
 

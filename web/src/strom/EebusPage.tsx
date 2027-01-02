@@ -404,7 +404,7 @@ export function EebusPage() {
 
   const sofort = async (pfad: string, body: unknown, text: string) => {
     setBusy(true);
-    const r = (await sende(pfad, body)) as any;
+    const r = await sende(pfad, body);
     setMeldung(r.ok ? { ok: true, text } : { ok: false, text: `Nicht ausgeführt: ${r.fehler ?? r.error}` });
     await lade();
     setBusy(false);

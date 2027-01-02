@@ -13,8 +13,8 @@ import { rechteVon } from "./rechte.js";
 export const VORLAGE = "vorlage";
 
 export interface Ablage {
-  tiles: any[];
-  folders: Record<string, any[]>;
+  tiles: unknown[];
+  folders: Record<string, unknown[]>;
   order: Record<string, string[]>;
 }
 
@@ -31,7 +31,7 @@ const SCHLUESSEL = {
   menue: "menuExpanded",
 } as const;
 
-const json = <T>(k: string, gut: (x: any) => boolean, leer: T): T => {
+const json = <T>(k: string, gut: (x: unknown) => boolean, leer: T): T => {
   try {
     const p = JSON.parse(db.getSettingRaw(k) || "null");
     return gut(p) ? p : leer;
@@ -40,7 +40,7 @@ const json = <T>(k: string, gut: (x: any) => boolean, leer: T): T => {
   }
 };
 
-const istObjekt = (x: any) => !!x && typeof x === "object" && !Array.isArray(x);
+const istObjekt = (x: unknown) => !!x && typeof x === "object" && !Array.isArray(x);
 const personen = (): Record<string, Person> => json(SCHLUESSEL.personen, istObjekt, {});
 
 const sichere = (p: Record<string, Person>) =>
@@ -55,11 +55,11 @@ export function person(req: object): string | null {
 
 // Beim allerersten Mal werden Regeln, die auf der Übersicht stehen sollten, zu Kacheln.
 function vorlage(): Ablage {
-  let tiles = json<any[] | null>(SCHLUESSEL.tiles, Array.isArray, null);
+  let tiles = json<unknown[] | null>(SCHLUESSEL.tiles, Array.isArray, null);
   if (!tiles) {
     tiles = db
       .loadRules()
-      .filter((r: any) => r.showOnOverview === true)
+      .filter((r) => r.showOnOverview === true)
       .map((r) => ({ id: `tile_rule_${r.id}`, typ: "rule", ruleId: r.id }));
     db.setSettingRaw(SCHLUESSEL.tiles, JSON.stringify(tiles));
   }
@@ -115,7 +115,7 @@ export function vergissPerson(wer: string): void {
 
 // Kachelliste in der Vorlage und bei allen Personen umschreiben, zum Beispiel wenn eine Regel durch etwas anderes
 // ersetzt wird.
-export function aendereUeberall(f: (tiles: any[]) => any[]): void {
+export function aendereUeberall(f: (tiles: any[]) => unknown[]): void {
   aendereAblage(null, { tiles: f(vorlage().tiles) });
   const p = personen();
   for (const x of Object.values(p)) if (x.ablage) x.ablage.tiles = f(x.ablage.tiles);
@@ -166,7 +166,7 @@ const harmlos = (u: string) => !/^(javascript|data|vbscript):/i.test(u.replace(/
 
 // Nur bekannte Angaben übernehmen. sourceId gilt für alle Geräte-Kacheln, damit ein neuer Typ hier nicht vergessen
 // wird.
-export function saeubere(tiles: any[]): any[] {
+export function saeubere(tiles: any[]): unknown[] {
   return tiles
     .filter((t) => t && typeof t.id === "string" && typeof t.typ === "string")
     .slice(0, 300)
@@ -198,14 +198,14 @@ export function saeubere(tiles: any[]): any[] {
 }
 
 // Ordner: Name, enthaltene Kacheln und der Ordner darüber.
-export const saeubereOrdner = (ordnerliste: any[]): any[] =>
+export const saeubereOrdner = (ordnerliste: any[]): unknown[] =>
   ordnerliste
     .filter((f) => f && typeof f.id === "string" && typeof f.name === "string" && Array.isArray(f.tiles))
     .slice(0, 200)
     .map((f) => ({
       id: f.id,
       name: f.name.slice(0, 60),
-      tiles: f.tiles.filter((t: any) => typeof t === "string"),
+      tiles: f.tiles.filter((t: unknown) => typeof t === "string"),
       parent: typeof f.parent === "string" ? f.parent : null,
       ...seite(f),
     }));

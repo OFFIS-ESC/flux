@@ -3,6 +3,7 @@
 
 // Einstiegspunkt des Servers: Zugriffsschutz, API-Routen, Oberfläche und der Start der Dienste.
 
+import { meldungVon } from "./gemeinsam/fehlermeldung.js";
 import { demoGeraete } from "./demo.js"; // zuerst: legt im Demo-Modus die Datenbank an
 import express from "express";
 import { createServer } from "node:http";
@@ -218,7 +219,7 @@ createServer(app)
     console.error(
       e?.code === "EADDRINUSE"
         ? `Port ${PORT} ist schon belegt. Läuft FLUX bereits?`
-        : `FLUX kann nicht starten: ${e?.message ?? e}`,
+        : `FLUX kann nicht starten: ${meldungVon(e)}`,
     );
 
     process.exit(1);

@@ -5,6 +5,7 @@
 // Kartendateien. Der Roboter hat keine offene Schnittstelle im Heimnetz, deshalb führt der Weg über den Hersteller.
 // Ablauf nach github.com/didiervanuffelen/Homey.Mova (MIT, Copyright (c) 2026 Didier) und
 // github.com/Tasshack/dreame-vacuum (MIT, Copyright (c) 2022 Tasshack).
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { createHash } from "node:crypto";
 import { APP_VERSION } from "../version.js";
 import { NichtErreichbar } from "./antrieb.js";
@@ -286,9 +287,9 @@ export class Cloud {
         const abruf = await fetch(adresse, { signal: AbortSignal.timeout(ZEIT_MS) });
         if (abruf.ok) return Buffer.from(await abruf.arrayBuffer());
         grund = `Fehler ${abruf.status}`;
-      } catch (e: any) {
+      } catch (e) {
         if (e instanceof Anmeldefehler) throw e;
-        grund = e?.message ?? String(e);
+        grund = meldungVon(e);
       }
     }
 

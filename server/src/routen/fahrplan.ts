@@ -3,6 +3,7 @@
 
 // Schnittstellen und Berechnung für den Fahrplan der Wärmepumpe.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import { einspeiseWertEur } from "../strom/costs.js";
 import * as db from "../db.js";
@@ -400,8 +401,8 @@ router.get("/api/wp/steuerempfehlung", async (req, res) => {
       hatWetterQuelle: hatWetterQuelle(),
       herleitung,
     });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -412,7 +413,7 @@ router.get("/api/wp/steuerempfehlung/params", (_req, res) => {
 // --- Gewichte/Parameter der multikriteriellen Optimierung (persistiert) -------
 router.get("/api/wp/optgewichte", (_req, res) => {
   const raw = db.getSettingRaw("wpOptGewichte");
-  let gewichte: any = null;
+  let gewichte: unknown = null;
   try {
     gewichte = raw ? JSON.parse(raw) : null;
   } catch {
@@ -427,7 +428,7 @@ router.get("/api/wp/optgewichte", (_req, res) => {
 
 router.post("/api/wp/optgewichte", (req, res) => {
   const koerper = req.body ?? {};
-  const num = (v: any, d: number) => {
+  const num = (v: unknown, d: number) => {
     const n = Number(v);
     return Number.isFinite(n) ? n : d;
   };
@@ -526,7 +527,7 @@ const fahrplanOptHandler = async (req: any, res: any) => {
 
     // Optional editierte LP-Modelle je Tag (bei POST): haben Vorrang vor dem generierten.
     const lpOverrides: Record<string, string> = (req.method === "POST" && req.body?.lpOverrides) || {};
-    const ergebnisse: Record<string, any> = {};
+    const ergebnisse: Record<string, unknown> = {};
     for (const tg of tage) {
       ergebnisse[tg.datum] = await optimiereFahrplan(tg.slots, tg.laufzeitH, optParams, lpOverrides[tg.datum]);
     }
@@ -537,8 +538,8 @@ const fahrplanOptHandler = async (req: any, res: any) => {
       copRegression: copReg,
       autarkieInfo: { punkte: autarkieModell.punkte, gesamt: autarkieModell.gesamt, einspeiseEurProKwh: einspeiseEur },
     });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 };
 

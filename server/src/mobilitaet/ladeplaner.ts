@@ -11,13 +11,16 @@
 
 import { randomUUID } from "node:crypto";
 import highsLoader from "highs";
-import { applyFixed, solvePlan } from "./ladeplanerCore.js";
+import type { Ladestopp, Planergebnis } from "../gemeinsam/ladeplaner/plan.js";
+import type { Szenarien, Szenario } from "../gemeinsam/ladeplaner/szenario.js";
+import { applyFixed, solvePlan, type Loesung, type Loeser, type Optimierungsmodell } from "./ladeplanerCore.js";
 import { getSettingRaw, setSettingRaw } from "../db.js";
 
 // HiGHS wird nur einmal geladen und danach wiederverwendet (wie in fahrplanOpt.ts).
-let highsInstanz: any = null;
+type Highs = Awaited<ReturnType<typeof highsLoader>>;
+let highsInstanz: Highs | null = null;
 
-async function getHighs(): Promise<any> {
+async function getHighs(): Promise<Highs> {
   if (!highsInstanz) highsInstanz = await highsLoader();
   return highsInstanz;
 }
@@ -32,7 +35,7 @@ function fmt(c: number): string {
 // Wandelt ein Modell im javascript-lp-solver-Format
 //   { optimize:'obj', opType:'min', constraints:{name:{max|min|equal}}, variables:{v:{obj,constr:coef}}, ints:{v:1} }
 // in einen CPLEX-LP-String um, den HiGHS (highs.solve) einliest.
-function modellZuLp(model: any): string {
+function modellZuLp(model: Optimierungsmodell): string {
   const variablen = model.variables || {};
   const bedingungen = model.constraints || {};
   const sense = model.opType === "max" ? "Maximize" : "Minimize";
@@ -88,11 +91,11 @@ function modellZuLp(model: any): string {
 
 // Synchroner Solve-Adapter, wie ihn der Kern erwartet. Nutzt die bereits
 // geladene HiGHS-Instanz; gibt { feasible, result, [variable]:wert } zurueck.
-function macheSolver(highs: any) {
+function macheSolver(highs: Highs): Loeser {
   return {
-    Solve(model: any) {
+    Solve(model) {
       const modelltext = modellZuLp(model);
-      let sol: any;
+      let sol: ReturnType<Highs["solve"]>;
       try {
         sol = highs.solve(modelltext);
       } catch {
@@ -100,7 +103,7 @@ function macheSolver(highs: any) {
       }
 
       if (!sol || sol.Status !== "Optimal") return { feasible: false };
-      const out: any = { feasible: true, result: sol.ObjectiveValue };
+      const out: Loesung = { feasible: true, result: sol.ObjectiveValue };
       const cols = sol.Columns || {};
       for (const name in cols) out[name] = cols[name].Primal;
       return out;
@@ -109,7 +112,7 @@ function macheSolver(highs: any) {
 }
 
 // Loest den Ladeplaner fuer eine Eingabe (st = eine Szenario-Konfiguration).
-export async function loesePlan(st: any): Promise<any> {
+export async function loesePlan(st: Szenario): Promise<Planergebnis> {
   const highs = await getHighs();
   const LP = macheSolver(highs);
   return solvePlan(st, LP);
@@ -119,7 +122,7 @@ export async function loesePlan(st: any): Promise<any> {
 const CFG_KEY = "ladeplanerConfig";
 
 // Gespeicherte Szenarien des Ladeplaners.
-export function ladeplanerConfigLesen(): any | null {
+export function ladeplanerConfigLesen(): Szenarien | null {
   const raw = getSettingRaw(CFG_KEY);
   if (!raw) return null;
   try {
@@ -130,7 +133,7 @@ export function ladeplanerConfigLesen(): any | null {
 }
 
 // Szenarien des Ladeplaners speichern.
-export function ladeplanerConfigSpeichern(book: any): void {
+export function ladeplanerConfigSpeichern(book: Szenarien): void {
   setSettingRaw(CFG_KEY, JSON.stringify(book));
 }
 
@@ -151,7 +154,7 @@ const EIGENE = "ladungUnterwegs",
 // Tarif oder Eintrag, abzüglich Rabatt, Guthaben und Cashback. Szenarien sind oft Kopien voneinander,
 // deshalb zählt derselbe Vorgang nur einmal, zwei gleiche Stopps an einem Tag aber zweimal.
 export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
-  const liste: any[] = Array.isArray(book?.list)
+  const liste: Array<{ id?: string; st?: Partial<Szenario> } | undefined> = Array.isArray(book?.list)
     ? [...book.list].sort((a, b) => Number(b?.id === book.cur) - Number(a?.id === book.cur))
     : [];
   const alle: LadungUnterwegs[] = [];
@@ -159,15 +162,15 @@ export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
   for (const szenario of liste) {
     if (!Array.isArray(szenario?.st?.demands)) continue;
     const stand = {
-      ...szenario.st,
+      ...(szenario.st as Szenario),
       providers: szenario.st.providers ?? [],
       credits: szenario.st.credits ?? [],
       actions: szenario.st.actions ?? [],
     };
     const hier = new Map<string, number>();
-    const vorhanden = new Set(stand.providers.map((p: any) => p.id));
+    const vorhanden = new Set(stand.providers.map((p) => p.id));
     const eintraege: LadungUnterwegs[] = [];
-    let erledigt: Record<string, any[]> = {};
+    let erledigt: Record<string, Ladestopp[]> = {};
     try {
       erledigt = applyFixed(stand).fx;
     } catch {
@@ -182,7 +185,7 @@ export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
           anbieter: l.p.name || "unbekannt",
           kwh: l.x,
           kosten: Number.isFinite(l.pay) ? l.pay : null,
-          guthaben: [...l.crs, ...l.rew].reduce((s: number, c: any) => s + (+c.u || 0), 0),
+          guthaben: [...l.crs, ...l.rew].reduce((s, c) => s + (+c.u || 0), 0),
         });
       }
 
@@ -191,7 +194,7 @@ export function ladungenAusPlaner(book: any): LadungUnterwegs[] {
         if (+s.kwh > 0 && (!vorhanden.has(s.provider) || !erledigt[fahrt.id])) {
           eintraege.push({
             datum: fahrt.date,
-            anbieter: stand.providers.find((p: any) => p.id === s.provider)?.name || "unbekannt",
+            anbieter: stand.providers.find((p) => p.id === s.provider)?.name || "unbekannt",
             kwh: +s.kwh,
             kosten: s.price === "" || s.price == null || !Number.isFinite(+s.price) ? null : +s.price * +s.kwh,
           });

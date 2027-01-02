@@ -8,6 +8,7 @@
 // Payload) für die Anzeige auf der Statusseite. Andere Module (Klima, Lüftung,
 // ...) können die zuletzt empfangenen Daten je Topic abfragen.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import net from "node:net";
 import { Aedes } from "aedes";
 import * as db from "../db.js";
@@ -112,7 +113,7 @@ export async function startMqttBroker(port = 1883): Promise<void> {
   try {
     broker = await Aedes.createBroker(brokerRechte);
     server = net.createServer(broker.handle);
-    broker.on("publish", (packet: any, client: any) => {
+    broker.on("publish", (packet, client) => {
       // Interne $SYS- und Broker-eigene Nachrichten ignorieren.
       if (!packet.topic || packet.topic.startsWith("$SYS")) return;
       const payloadRaw = packet.payload != null ? packet.payload.toString("utf8") : "";
@@ -144,7 +145,7 @@ export async function startMqttBroker(port = 1883): Promise<void> {
     // Client-Lebenszyklus verfolgen (Diagnose + Erkennung toter Verbindungen).
     // Aedes trennt Clients, die ihr Keepalive-Intervall überschreiten, selbst;
     // wir protokollieren das, damit ein nicht reconnectender Reader sichtbar wird.
-    broker.on("client", (c: any) => {
+    broker.on("client", (c) => {
       if (c?.id) {
         getrennt.delete(c.id);
         clients.set(c.id, Date.now());
@@ -152,39 +153,39 @@ export async function startMqttBroker(port = 1883): Promise<void> {
       }
     });
 
-    broker.on("clientDisconnect", (c: any) => {
+    broker.on("clientDisconnect", (c) => {
       verbindungWeg(c);
       if (c?.id && (broker as any)?.clients?.[c.id] !== undefined && (broker as any).clients[c.id] !== c) return;
       if (c?.id) getrennt.set(c.id, Date.now());
       if (c?.id && clients.delete(c.id)) log(db.LOG_LEVELS.info, `Client getrennt: ${c.id} (${clients.size} aktiv)`);
     });
 
-    broker.on("keepaliveTimeout", (c: any) => {
+    broker.on("keepaliveTimeout", (c) => {
       if (c?.id) {
         clients.delete(c.id);
         log(db.LOG_LEVELS.warn, `Client Keepalive-Timeout (tote Verbindung bereinigt): ${c.id}`);
       }
     });
 
-    broker.on("clientError", (c: any, e: any) => {
+    broker.on("clientError", (c, e) => {
       if (c?.id) {
         clients.delete(c.id);
-        log(db.LOG_LEVELS.warn, `Client-Fehler ${c.id}: ${e?.message ?? e}`);
+        log(db.LOG_LEVELS.warn, `Client-Fehler ${c.id}: ${meldungVon(e)}`);
       }
     });
 
     // Ohne Empfänger würde Node bei diesem Ereignis das ganze Programm beenden.
-    (broker as any).on("error", (e: any) => {
-      log(db.LOG_LEVELS.warn, `Fehler im Broker: ${e?.message ?? e}`);
+    (broker as any).on("error", (e: unknown) => {
+      log(db.LOG_LEVELS.warn, `Fehler im Broker: ${meldungVon(e)}`);
     });
-    broker.on("connectionError", (_c: any, e: any) => {
-      log(db.LOG_LEVELS.warn, `Verbindungsfehler: ${e?.message ?? e}`);
+    broker.on("connectionError", (_c, e) => {
+      log(db.LOG_LEVELS.warn, `Verbindungsfehler: ${meldungVon(e)}`);
     });
 
     // Nach dem erfolgreichen Start auftretende Server-Fehler nicht verschlucken,
     // sondern einen Neustart des Brokers anstoßen (selbstheilend).
-    server.on("error", (e: any) => {
-      letzterFehler = e?.message ?? String(e);
+    server.on("error", (e) => {
+      letzterFehler = meldungVon(e);
       log(db.LOG_LEVELS.warn, `Server-Fehler: ${letzterFehler} – starte Broker neu`);
       laeuft = false;
       neustartPlanen();
@@ -194,8 +195,8 @@ export async function startMqttBroker(port = 1883): Promise<void> {
     laeuft = true;
     letzterFehler = null;
     log(db.LOG_LEVELS.info, `Eingebauter MQTT-Broker läuft auf Port ${port}`);
-  } catch (e: any) {
-    letzterFehler = e?.message ?? String(e);
+  } catch (e) {
+    letzterFehler = meldungVon(e);
     laeuft = false;
     log(db.LOG_LEVELS.error, `Start fehlgeschlagen: ${letzterFehler}`);
     neustartPlanen();
@@ -298,7 +299,7 @@ export function publishLocal(topic: string, payload: string): boolean {
   if (!broker || !laeuft) return false;
   try {
     broker.publish(
-      { cmd: "publish", topic, payload: Buffer.from(payload), qos: 0, retain: false, dup: false } as any,
+      { cmd: "publish", topic, payload: Buffer.from(payload), qos: 0, retain: false, dup: false },
       () => {},
     );
     return true;

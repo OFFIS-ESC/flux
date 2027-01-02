@@ -7,6 +7,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Hinweisbox, Karte, Meldung, Seite, Umschalter, type Rueckmeldung } from "../ui/Bausteine";
 import { TextFeld, WahlFeld } from "../ui/Formular";
+import type { Planergebnis } from "../../../server/src/gemeinsam/ladeplaner/plan";
+import type {
+  ErledigteLadung,
+  Ladebedarf,
+  Szenarien,
+  Szenario,
+} from "../../../server/src/gemeinsam/ladeplaner/szenario";
 import { LadeplanerAngaben } from "./LadeplanerAngaben";
 import { LadeplanerPlan } from "./LadeplanerPlan";
 import { DEFAULT, EMBED, FARBEN, LEER, eur, migrate, migrateBook, uid } from "./ladeplanerDaten";
@@ -17,9 +24,9 @@ const kopie = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const breitGenug = () => window.matchMedia("(min-width: 1150px)").matches;
 
 export function LadeplanerPage() {
-  const [book, setBook] = useState<any | null>(null);
+  const [book, setBook] = useState<Szenarien | null>(null);
   const [ladefehler, setLadefehler] = useState(false);
-  const [ergebnis, setErgebnis] = useState<any | null>(null);
+  const [ergebnis, setErgebnis] = useState<Planergebnis | null>(null);
   const [rechnet, setRechnet] = useState(false);
   const [fehler, setFehler] = useState("");
   const [kosten, setKosten] = useState<Record<string, number>>({});
@@ -33,8 +40,8 @@ export function LadeplanerPage() {
   const letzte = useRef(0);
   const geaendert = useRef(false);
   const anfrage = useRef(0);
-  const offen = useRef<any>(null);
-  const szenario = book?.list.find((z: any) => z.id === book.cur);
+  const offen = useRef<Szenarien | null>(null);
+  const szenario = book?.list.find((z) => z.id === book.cur);
   const stand = szenario?.st;
 
   useEffect(() => {
@@ -65,15 +72,16 @@ export function LadeplanerPage() {
     const anfragenummer = ++anfrage.current;
     setRechnet(true);
     const wecker = setTimeout(async () => {
-      const antwort = (await sende("api/ladeplaner/solve", { st: stand })) as any;
+      const antwort: { ok: boolean; error?: string; r?: Planergebnis } = await sende("api/ladeplaner/solve", {
+        st: stand,
+      });
       if (anfragenummer !== anfrage.current) return;
       setRechnet(false);
       setFehler(antwort.ok ? "" : antwort.error || "unbekannter Fehler");
       if (antwort.ok) {
-        setErgebnis(antwort.r ?? {});
-        if (typeof antwort.r?.cash === "number" && !antwort.r.empty && !antwort.r.infeasible) {
-          setKosten((k) => ({ ...k, [szenario.id]: antwort.r.cash }));
-        }
+        setErgebnis(antwort.r ?? null);
+        const gesamt = antwort.r?.days && antwort.r.cash;
+        if (typeof gesamt === "number") setKosten((k) => ({ ...k, [szenario!.id]: gesamt }));
       }
     }, 300);
 
@@ -81,7 +89,7 @@ export function LadeplanerPage() {
   }, [stKey, szenario?.id]);
 
   // Speichern kurz nach der letzten Änderung, beim Verlassen der Seite sofort.
-  const speichere = useCallback(async (b: any) => {
+  const speichere = useCallback(async (b: Szenarien) => {
     offen.current = null;
     const j = await sende("api/ladeplaner/config", { book: b });
     if (!j.ok) setMeldung({ ok: false, text: `Nicht gespeichert: ${j.error}` });
@@ -115,9 +123,10 @@ export function LadeplanerPage() {
     };
   }, []);
 
-  const aendere = (fn: (b: any) => void) => {
+  const aendere = (fn: (b: Szenarien) => void) => {
     geaendert.current = true;
-    setBook((p: any) => {
+    setBook((p) => {
+      if (!p) return p;
       const b = kopie(p);
       fn(b);
       b.t = Date.now();
@@ -125,9 +134,9 @@ export function LadeplanerPage() {
     });
   };
 
-  const aktiv = (b: any) => b.list.find((z: any) => z.id === b.cur);
+  const aktiv = (b: Szenarien) => b.list.find((z) => z.id === b.cur)!;
   // Rückgängig: schnelles Tippen zählt als ein Schritt.
-  const edit = (fn: (s: any) => void) => {
+  const edit = (fn: (s: Szenario) => void) => {
     const jetzt = Date.now();
     if (stand && jetzt - letzte.current > 800) {
       const alt = JSON.stringify(stand);
@@ -147,7 +156,7 @@ export function LadeplanerPage() {
     });
   };
 
-  const wechsel = (fn: (b: any) => void) => {
+  const wechsel = (fn: (b: Szenarien) => void) => {
     setVerlauf([]);
     setErgebnis(null);
     setName(null);
@@ -155,7 +164,7 @@ export function LadeplanerPage() {
     aendere(fn);
   };
 
-  const anlegen = (titel: string, s: any) => {
+  const anlegen = (titel: string, s: Szenario) => {
     const id = uid("sc");
     wechsel((b) => {
       b.list.push({ id, name: titel, st: s });
@@ -176,7 +185,7 @@ export function LadeplanerPage() {
     </>
   );
 
-  if (!stand) {
+  if (!book || !szenario || !stand) {
     return (
       <Seite titel="Ladeplaner" info={info}>
         {ladefehler ? (
@@ -199,24 +208,22 @@ export function LadeplanerPage() {
     FARBEN[
       Math.max(
         0,
-        stand.providers.findIndex((p: any) => p.id === id),
+        stand.providers.findIndex((p) => p.id === id),
       ) % FARBEN.length
     ];
 
-  const anbieter = (id: string) => stand.providers.find((p: any) => p.id === id)?.name || "unbekannt";
+  const anbieter = (id: string) => stand.providers.find((p) => p.id === id)?.name || "unbekannt";
   // Geplante, noch nicht erledigte Stopps eines Tages als Vorlage für „geladen".
-  const geplant = (fahrt: any): any[] => {
+  const geplant = (fahrt: Ladebedarf): ErledigteLadung[] => {
     if (rechnet || fehler) return [];
-    return (ergebnis?.days?.find((z: any) => z.d.id === fahrt.id)?.legs ?? [])
-      .filter((l: any) => !l.fixed)
-      .flatMap((ladestopp: any) => {
-        const gutscheine = ladestopp.crs
-          .filter((z: any) => z.c.kind === "voucher")
-          .reduce((t: number, z: any) => t + (z.k || 0), 0);
-        const pool = ladestopp.crs.find((z: any) => z.c.kind !== "voucher");
-        const vch = ladestopp.crs.find((z: any) => z.c.kind === "voucher");
+    return (ergebnis?.days?.find((z) => z.d.id === fahrt.id)?.legs ?? [])
+      .filter((l) => !l.fixed)
+      .flatMap((ladestopp) => {
+        const gutscheine = ladestopp.crs.filter((z) => z.c.kind === "voucher").reduce((t, z) => t + (z.k || 0), 0);
+        const pool = ladestopp.crs.find((z) => z.c.kind !== "voucher");
+        const vch = ladestopp.crs.find((z) => z.c.kind === "voucher");
         const bonus = ladestopp.rew[0];
-        return ladestopp.sessions.map((sitzung: any, i: number) => {
+        return ladestopp.sessions.map((sitzung, i) => {
           const guthaben = i < gutscheine && vch ? vch.c : pool?.c;
           return {
             provider: ladestopp.p.id,
@@ -237,11 +244,12 @@ export function LadeplanerPage() {
   };
 
   const erledigt = (id: string) => {
-    const fahrt = stand.demands.find((x: any) => x.id === id);
+    const fahrt = stand.demands.find((x) => x.id === id);
     const plaene = fahrt ? geplant(fahrt) : [];
     if (!plaene.length) return;
     edit((s) => {
-      const x = s.demands.find((y: any) => y.id === id);
+      const x = s.demands.find((y) => y.id === id);
+      if (!x) return;
       (x.done ||= []).push(...plaene);
       x.planRest = false;
     });
@@ -380,8 +388,7 @@ export function LadeplanerPage() {
                 })
               }
               optionen={book.list.map(
-                (z: any) =>
-                  [z.id, kosten[z.id] != null ? `${z.name} (${eur(kosten[z.id])})` : z.name] as [string, string],
+                (z) => [z.id, kosten[z.id] != null ? `${z.name} (${eur(kosten[z.id])})` : z.name] as [string, string],
               )}
             />
           ) : (
@@ -434,7 +441,7 @@ export function LadeplanerPage() {
                       window.confirm(`Szenario „${szenario.name}“ löschen? Das lässt sich nicht rückgängig machen.`)
                     ) {
                       wechsel((b) => {
-                        b.list = b.list.filter((z: any) => z.id !== b.cur);
+                        b.list = b.list.filter((z) => z.id !== b.cur);
                         b.cur = b.list[0].id;
                       });
                     }

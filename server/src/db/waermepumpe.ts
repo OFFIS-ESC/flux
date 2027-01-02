@@ -3,6 +3,7 @@
 
 // Messwerte und Kennzahlen von Geräten, Wärmepumpe und Warmwasser.
 
+import type { WpKpiTagRow } from "../waerme/wpkpi.js";
 import { insertDeviceDataStmt } from "./geraete.js";
 import { loadSources, quellenStand } from "./quellen.js";
 import { db, getSetting, setSetting } from "./verbindung.js";
@@ -386,7 +387,7 @@ export function saveWpKpiTag(
   id: string | null = wpSourceId(),
 ): void {
   if (istHauptWp(id)) {
-    wpKpiUpsertStmt.run({ kompHzMin: null, kompHzMax: null, kompHzMittel: null, ...kennzahlen } as any);
+    wpKpiUpsertStmt.run({ kompHzMin: null, kompHzMax: null, kompHzMittel: null, ...kennzahlen });
   } else {
     db.prepare(
       `INSERT OR REPLACE INTO wp_kpi_weitere (source, tag, ${KPI_SPALTEN.join(", ")}) VALUES (?, ?, ${KPI_SPALTEN.map(() => "?").join(", ")})`,
@@ -440,11 +441,12 @@ export function updateWpKpiPumpe(tag: string, energiePumpeKwh: number): void {
 const wpKpiGetStmt = db.prepare("SELECT * FROM wp_kpi_tag WHERE tag = ?");
 
 // Kennzahlen eines Tages.
-export function getWpKpiTag(tag: string, id: string | null = wpSourceId()): any {
+export function getWpKpiTag(tag: string, id: string | null = wpSourceId()): WpKpiTagRow | null {
   return (
-    (istHauptWp(id)
+    ((istHauptWp(id)
       ? wpKpiGetStmt.get(tag)
-      : db.prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag = ?").get(id, tag)) ?? null
+      : db.prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag = ?").get(id, tag)) as
+      WpKpiTagRow | undefined) ?? null
   );
 }
 
@@ -456,12 +458,10 @@ export function updateWpKpiAussenTemp(tag: string, heiz: number | null, ww: numb
 }
 
 // Kennzahlen je Tag in einem Zeitraum.
-export function getWpKpiRange(vonTag: string, bisTag: string, id: string | null = wpSourceId()): any[] {
-  return (
-    istHauptWp(id)
-      ? wpKpiRangeStmt.all(vonTag, bisTag)
-      : db
-          .prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag >= ? AND tag <= ? ORDER BY tag ASC")
-          .all(id, vonTag, bisTag)
-  ) as any[];
+export function getWpKpiRange(vonTag: string, bisTag: string, id: string | null = wpSourceId()): WpKpiTagRow[] {
+  return (istHauptWp(id)
+    ? wpKpiRangeStmt.all(vonTag, bisTag)
+    : db
+        .prepare("SELECT * FROM wp_kpi_weitere WHERE source = ? AND tag >= ? AND tag <= ? ORDER BY tag ASC")
+        .all(id, vonTag, bisTag)) as unknown as WpKpiTagRow[];
 }

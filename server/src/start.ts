@@ -3,6 +3,7 @@
 
 // Alles, was nach dem Start des Servers regelmäßig läuft: Abrufe, Nachberechnungen und das Verbinden der Regeln.
 
+import { meldungVon } from "./gemeinsam/fehlermeldung.js";
 import { anlageLive } from "./anlage/live.js";
 import { bestaetigt } from "./anlage/stand.js";
 import { merkeSollwerte } from "./waerme/thermostatSoll.js";
@@ -111,15 +112,15 @@ function starteBroker() {
         );
       }
     })
-    .catch((e: any) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${e?.message ?? e}`));
+    .catch((e: unknown) => db.addLog(db.LOG_LEVELS.warn, "mqtt", `MQTT-Broker-Start fehlgeschlagen: ${meldungVon(e)}`));
 }
 
 // Leser für Karten und PINs anbinden. Kommt nach dem Broker, denn darüber melden sie sich.
 function starteZugangskontrolle() {
   try {
     initAccessReader(() => getSources());
-  } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${e?.message ?? e}`);
+  } catch (e) {
+    db.addLog(db.LOG_LEVELS.warn, "access", `Reader-Init fehlgeschlagen: ${meldungVon(e)}`);
   }
 
   // Zugangskontrolle Schritt 2: Whitelist-Auswertung + Aktions-/Regel-Runner.
@@ -129,8 +130,8 @@ function starteZugangskontrolle() {
       void manualTrigger(ruleId, true);
     });
     initAccessControl();
-  } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "access", `Zugangskontroll-Init fehlgeschlagen: ${e?.message ?? e}`);
+  } catch (e) {
+    db.addLog(db.LOG_LEVELS.warn, "access", `Zugangskontroll-Init fehlgeschlagen: ${meldungVon(e)}`);
   }
 
   // Externe Reader-Broker regelmäßig auf neue Ereignisse prüfen (der lokale
@@ -261,10 +262,10 @@ function starteAutoFahrplan() {
         db.addLog(db.LOG_LEVELS.info, "autofahrplan", `Fahrplan für ${morgenIso} automatisch übernommen (${modus})`);
         void sendAutoFahrplanNotify(morgenIso, modus, erg);
       } else {
-        fehltFahrplan((erg as any).error ?? "Die Berechnung lieferte kein Ergebnis");
+        fehltFahrplan(erg.error ?? "Die Berechnung lieferte kein Ergebnis");
       }
-    } catch (e: any) {
-      fehltFahrplan(e?.message ?? String(e));
+    } catch (e) {
+      fehltFahrplan(meldungVon(e));
     }
   };
 
@@ -452,8 +453,8 @@ function bereinigeWpKennzahlen() {
   try {
     const weg = db.cleanupLeereWpKpiTage();
     if (weg > 0) db.addLog(db.LOG_LEVELS.info, "wpkpi", `${weg} leere KPI-Tagessätze bereinigt`);
-  } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "wpkpi", `Bereinigung: ${e?.message ?? e}`);
+  } catch (e) {
+    db.addLog(db.LOG_LEVELS.warn, "wpkpi", `Bereinigung: ${meldungVon(e)}`);
   }
 
   // WP-KPI-Backfill: fehlende Tagessätze einmalig vorberechnen (verzögert, damit der
@@ -484,8 +485,8 @@ function bereinigeWpKennzahlen() {
           db.addLog(db.LOG_LEVELS.info, "wpkpi", `Kompressorfrequenz für ${r.aktualisiert} Tage nachgetragen`);
         }
       })
-      .catch((e: any) =>
-        db.addLog(db.LOG_LEVELS.error, "wpkpi", `Nachberechnung der Kennzahlen abgebrochen: ${e?.message ?? e}`),
+      .catch((e: unknown) =>
+        db.addLog(db.LOG_LEVELS.error, "wpkpi", `Nachberechnung der Kennzahlen abgebrochen: ${meldungVon(e)}`),
       );
   }, 30000);
 }
@@ -526,13 +527,13 @@ function starteCo2Bilanz() {
 
 // Vorgaben des Netzbetreibers nach § 14a und § 9: Einstellungen laden, überwachen und melden.
 function starteNetzsteuerung() {
-  const kaputt = (k: string, e: any) =>
+  const kaputt = (k: string, e: unknown) =>
     stoerung(`einstellung:${k}`, {
       stufe: "fehler",
       titel: "Einstellungen zur Netzsteuerung sind unlesbar",
       folge: "FLUX verwendet die Grundeinstellung und setzt Vorgaben des Netzbetreibers womöglich nicht um.",
       tun: "Öffne die Netzsteuerung, prüfe die Angaben und speichere sie neu.",
-      detail: `${k}: ${e?.message ?? e}`,
+      detail: `${k}: ${meldungVon(e)}`,
       seite: "eebus",
     });
 
@@ -699,8 +700,8 @@ function starteZaehlernachbau() {
         () => getDiscoverySinkInfo(),
         (m) => db.addLog(db.LOG_LEVELS.info, "shelly-udp", m),
       );
-    } catch (e: any) {
-      db.addLog(db.LOG_LEVELS.warn, "shelly-udp", `Start fehlgeschlagen: ${e?.message ?? e}`);
+    } catch (e) {
+      db.addLog(db.LOG_LEVELS.warn, "shelly-udp", `Start fehlgeschlagen: ${meldungVon(e)}`);
     }
   }
 
@@ -712,8 +713,8 @@ function starteZaehlernachbau() {
         () => getCtSinkInfo(),
         (m) => db.addLog(db.LOG_LEVELS.info, "marstek-ct", m),
       );
-    } catch (e: any) {
-      db.addLog(db.LOG_LEVELS.warn, "marstek-ct", `Start fehlgeschlagen: ${e?.message ?? e}`);
+    } catch (e) {
+      db.addLog(db.LOG_LEVELS.warn, "marstek-ct", `Start fehlgeschlagen: ${meldungVon(e)}`);
     }
   }
 }

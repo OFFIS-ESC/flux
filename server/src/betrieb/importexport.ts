@@ -124,7 +124,7 @@ export function countSection(key: SectionKey): number {
 
   if (key === "sharing") {
     // sharingMode (1) + Anzahl Abnehmer.
-    const ab = Array.isArray((data as any).abnehmer) ? (data as any).abnehmer.length : 0;
+    const ab = Array.isArray(data.abnehmer) ? data.abnehmer.length : 0;
     return 1 + ab;
   }
 
@@ -145,13 +145,13 @@ export function countSection(key: SectionKey): number {
   if (key === "zaehler") return data.liste?.length ?? 0;
   if (key === "ladeplaner") {
     // Anzahl der gespeicherten Szenarien.
-    const book = (data as any)?.ladeplanerConfig;
+    const book = data?.ladeplanerConfig;
     return book && Array.isArray(book.list) ? book.list.length : 0;
   }
 
   if (key === "menu") {
     // Anzahl der Einträge auf oberster Ebene (0 = Standardmenü).
-    const cfg = (data as any)?.menuConfig;
+    const cfg = data?.menuConfig;
     return Array.isArray(cfg) ? cfg.length : 0;
   }
 
@@ -190,7 +190,7 @@ export function collectSection(key: SectionKey): any {
       const vizKeys = (Object.keys(einstellungen) as (keyof Settings)[]).filter((k) =>
         String(k).startsWith("vizColor"),
       );
-      const out: any = pickKeys(einstellungen, vizKeys);
+      const out = pickKeys(einstellungen, vizKeys);
       // Die konfigurierbaren Schriftgrößen gehören ebenfalls zur Visualisierung.
       if (einstellungen.fontSizes) out.fontSizes = einstellungen.fontSizes;
       return out;
@@ -318,8 +318,8 @@ export function collectSection(key: SectionKey): any {
 }
 
 // Baut das Export-Objekt für die gewählten Bereiche.
-export function buildExport(sections: SectionKey[]): any {
-  const out: Record<string, any> = {};
+export function buildExport(sections: SectionKey[]): unknown {
+  const out: Record<string, unknown> = {};
   for (const key of sections) out[key] = collectSection(key);
   return {
     hemsExport: true,
@@ -345,7 +345,7 @@ export type ImportMode = "merge" | "replace";
 // Wendet einen einzelnen Bereich an.
 //   mode "merge"   : bestehende Daten ergänzen/überschreiben (Schlüssel-weise)
 //   mode "replace" : bestehenden Bestand dieses Bereichs komplett ersetzen
-function applySection(key: SectionKey, data: any, mode: ImportMode, applySources?: (list: any[]) => void): void {
+function applySection(key: SectionKey, data: any, mode: ImportMode, applySources?: (list: unknown[]) => void): void {
   switch (key) {
     case "quellen": {
       if (!Array.isArray(data)) break;
@@ -607,7 +607,7 @@ export function applyImport(
   obj: any,
   sections: SectionKey[],
   mode: ImportMode,
-  applySources?: (list: any[]) => void,
+  applySources?: (list: unknown[]) => void,
 ): SectionKey[] {
   const known = new Set(SECTIONS.map((s) => s.key));
   const applied: SectionKey[] = [];

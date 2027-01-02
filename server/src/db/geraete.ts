@@ -191,13 +191,15 @@ export function saveWpProfile(name: string, settings: Record<string, unknown>, t
 }
 
 // Gespeicherte Einstellungen der Wärmepumpe, neueste zuerst.
-export function getWpProfiles(): Array<{ id: number; name: string; ts: string; settings: any }> {
+export function getWpProfiles(): Array<{ id: number; name: string; ts: string; settings: Record<string, unknown> }> {
   const rows = db.prepare("SELECT id, name, ts, settings FROM wp_profile ORDER BY ts DESC").all() as any[];
   return rows.map((r) => ({ ...r, settings: safeParse(r.settings) }));
 }
 
 // Ein Profil der Wärmepumpe.
-export function getWpProfile(id: number): { id: number; name: string; ts: string; settings: any } | null {
+export function getWpProfile(
+  id: number,
+): { id: number; name: string; ts: string; settings: Record<string, unknown> } | null {
   const r = db.prepare("SELECT id, name, ts, settings FROM wp_profile WHERE id = ?").get(id) as any;
   return r ? { ...r, settings: safeParse(r.settings) } : null;
 }
@@ -317,7 +319,7 @@ export function migrateFuelHistory(sourceId: string, stationId: string): number 
   if (!stationId) return 0;
   const neu = `${sourceId}::${stationId}`;
   if (neu === sourceId) return 0;
-  const alt = (db.prepare("SELECT COUNT(*) AS c FROM fuel_log WHERE source_id = ?").get(sourceId) as any)?.c ?? 0;
+  const alt = db.prepare("SELECT COUNT(*) AS c FROM fuel_log WHERE source_id = ?").get(sourceId)?.c ?? 0;
   if (alt === 0) return 0; // keine Alt-Daten – nichts zu tun
   // Alt-Zeilen auf den neuen Schlüssel ÜBERNEHMEN (mergen), auch wenn dort durch neue
   // Abrufe schon Zeilen liegen: vorhandene Zeitpunkte (ON CONFLICT) bleiben erhalten,
@@ -341,14 +343,14 @@ export function migrateFuelHistory(sourceId: string, stationId: string): number 
 // Aktualisiert Ergebnis + Name des jüngsten Log-Eintrags einer Quelle (nach der
 // Whitelist-Prüfung). So erscheint im Protokoll, ob berechtigt und wer.
 export function updateLetztesAccessResult(sourceId: string, ergebnis: string, name: string | null): void {
-  const row = db.prepare("SELECT id FROM access_log WHERE source_id = ? ORDER BY id DESC LIMIT 1").get(sourceId) as any;
+  const row = db.prepare("SELECT id FROM access_log WHERE source_id = ? ORDER BY id DESC LIMIT 1").get(sourceId);
   if (row?.id != null) {
     db.prepare("UPDATE access_log SET ergebnis = ?, name = ? WHERE id = ?").run(ergebnis, name, row.id);
   }
 }
 
 // Zugangs-Berechtigungen (Whitelist) als JSON in settings.
-export function loadAccessEntries(): any[] {
+export function loadAccessEntries(): unknown[] {
   const raw = getSetting("accessEntries");
   if (!raw) return [];
   try {
@@ -360,6 +362,6 @@ export function loadAccessEntries(): any[] {
 }
 
 // Berechtigungen der Zugangskontrolle speichern.
-export function saveAccessEntries(entries: any[]): void {
+export function saveAccessEntries(entries: unknown[]): void {
   setSetting("accessEntries", JSON.stringify(entries));
 }

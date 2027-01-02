@@ -3,6 +3,7 @@
 
 // Quellen im Takt abfragen und alles Weitere anstoßen.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import * as anomalyModule from "../auswertung/anomaly.js";
@@ -307,14 +308,14 @@ async function pollSource(id: string): Promise<void> {
     checkDrosselung();
     recomputeDay();
   } catch (fehler: any) {
-    const msg = fehler?.message ?? String(fehler);
+    const msg = meldungVon(fehler);
     if (fehler?.code === "ERR_SQLITE_ERROR") datenbankFehler(msg); // Gerät hat geantwortet, nur das Speichern scheitert
     // Sonderfall: Die Quelle bezieht ihre Leistung von einem verlinkten
     // schaltbaren Messer (powerSourceId), und dieser ist gerade AUS. Dann ist das
     // Gerät bewusst stromlos und ein fehlgeschlagener Abruf ist NORMAL – nicht als
     // Fehler werten (kein roter Punkt, keine Fehlermeldung, kein Log-Rauschen).
     const srcCfg = sources.find((s) => s.id === id);
-    const linkId = (srcCfg as any)?.powerSourceId as string | undefined;
+    const linkId = srcCfg?.powerSourceId as string | undefined;
     if (linkId) {
       const linked = sources.find((s) => s.id === linkId);
       if (linked?.switchable && switchStateCache[linkId] === false) {
@@ -448,7 +449,9 @@ export function startPoller(): void {
     );
 
     const frisch = !!netz && isFreshForControl(netz.powerSourceId ?? netz.id);
-    regelLpp(frisch ? live.gridPower : null).catch((e: any) => log.warn("lppcontrol", `Regelung: ${e?.message ?? e}`));
+    regelLpp(frisch ? live.gridPower : null).catch((e: unknown) =>
+      log.warn("lppcontrol", `Regelung: ${meldungVon(e)}`),
+    );
   };
 
   setInterval(lppTick, 5000);

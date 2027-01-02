@@ -333,7 +333,7 @@ export interface DataExportResult {
   exportedAt: string;
   von: string;
   bis: string;
-  tables: Record<string, any[]>;
+  tables: Record<string, unknown[]>;
   counts: Record<string, number>;
 }
 
@@ -400,7 +400,7 @@ export function reihenUmfang(vonDate: string, bisDate: string): ReihenUmfang[] {
 
 // Exportiert alle Datentabellen im Tagesbereich [vonDate, bisDate] (inklusive).
 export function buildDataExport(vonDate: string, bisDate: string): DataExportResult {
-  const tables: Record<string, any[]> = {};
+  const tables: Record<string, unknown[]> = {};
   const counts: Record<string, number> = {};
   for (const tabelle of DATA_TABLES) {
     const [untergrenze, obergrenze] = rangeBounds(tabelle.kind, vonDate, bisDate);
@@ -408,7 +408,7 @@ export function buildDataExport(vonDate: string, bisDate: string): DataExportRes
       .prepare(
         `SELECT ${tabelle.columns.join(", ")} FROM ${tabelle.table} WHERE ${tabelle.timeCol} >= ? AND ${tabelle.timeCol} <= ? ORDER BY ${tabelle.timeCol} ASC`,
       )
-      .all(untergrenze, obergrenze) as any[];
+      .all(untergrenze, obergrenze) as unknown[];
 
     tables[tabelle.table] = rows;
     counts[tabelle.table] = rows.length;
@@ -740,7 +740,7 @@ export function deleteDataRange(vonDate: string, bisDate: string): Record<string
 export interface SqlResult {
   kind: "rows" | "changes";
   columns?: string[];
-  rows?: any[];
+  rows?: unknown[];
   rowCount?: number; // bei SELECT: Anzahl Zeilen
   changes?: number; // bei INSERT/UPDATE/DELETE: betroffene Zeilen
   truncated?: boolean; // bei SELECT: wurde die Ausgabe gekürzt?

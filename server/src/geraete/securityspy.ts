@@ -575,7 +575,7 @@ export function fetchCameraImage(
       },
     );
 
-    req.on("error", (e) => resolve({ ok: false, error: (e as any)?.message ?? "Fehler" }));
+    req.on("error", (e) => resolve({ ok: false, error: e?.message ?? "Fehler" }));
     req.on("timeout", () => {
       req.destroy();
       resolve({ ok: false, error: "Zeitüberschreitung" });

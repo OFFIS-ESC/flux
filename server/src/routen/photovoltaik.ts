@@ -3,6 +3,7 @@
 
 // Schnittstellen für PV-Anlagen, Prognose, Wetter und Ladeplaner.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import { aussenLuft } from "../waerme/raeume.js";
 import * as db from "../db.js";
@@ -42,8 +43,8 @@ router.get("/api/pvanlagen/forecast", async (_req, res) => {
   try {
     const fc = await pvanlagen.getForecast();
     res.json({ ok: true, ...fc });
-  } catch (e: any) {
-    res.status(502).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(502).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -54,8 +55,8 @@ router.get("/api/pvanlagen/forecast/raw", async (_req, res) => {
   try {
     const roh = await pvanlagen.getForecastRaw();
     res.json({ ok: true, serverZeit: new Date().toString(), tzOffsetMin: new Date().getTimezoneOffset(), ...roh });
-  } catch (e: any) {
-    res.status(502).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(502).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -101,8 +102,8 @@ router.post("/api/ladeplaner/config", (req, res) => {
   try {
     ladeplanerConfigSpeichern(book);
     res.json({ ok: true });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -114,8 +115,8 @@ router.get("/api/ladeplaner/unterwegs", (_req, res) => {
 router.post("/api/ladeplaner/unterwegs", (req, res) => {
   try {
     res.json({ ok: true, ladung: speichereLadung(req.body) });
-  } catch (e: any) {
-    res.status(400).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(400).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -130,8 +131,8 @@ router.post("/api/ladeplaner/solve", async (req, res) => {
   try {
     const r = await loesePlan(st);
     res.json({ ok: true, r });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -207,7 +208,7 @@ export async function holeWetterKonfiguriert(tage = 7, persistieren = true, ruec
   ) {
     try {
       db.saveWetterStunden(
-        wetterVorhersage.stunden.map((s: any) => ({
+        wetterVorhersage.stunden.map((s) => ({
           ts: lokaleStunde(s.ts),
           temperature: s.temperature ?? null,
           cloudCover: s.cloudCover ?? null,
@@ -331,9 +332,7 @@ router.post("/api/pvanlagen/prognose/skalierung/einstellung", (req, res) => {
 
 function pvAnlagenMitLeistung(): Array<{ id: string; label: string }> {
   return getSources()
-    .filter(
-      (s: any) => s.role === "pv" && (!!s.powerSourceId || (s.fields ?? []).some((f: any) => f.metric === "power")),
-    )
+    .filter((s) => s.role === "pv" && (!!s.powerSourceId || (s.fields ?? []).some((f) => f.metric === "power")))
     .map((s) => ({ id: s.id, label: s.label }));
 }
 

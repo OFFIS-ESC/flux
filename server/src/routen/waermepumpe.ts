@@ -3,6 +3,7 @@
 
 // Schnittstellen für Wärmepumpe und Warmwasser.
 
+import type { WpStand } from "../gemeinsam/geraete/zustand.js";
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { ladevorgaenge } from "../mobilitaet/ladevorgaenge.js";
 import { Router } from "express";
@@ -186,7 +187,7 @@ router.get("/api/waermepumpe/flow", (req, res) => {
   // hinterlegten Kennlinie (sonst Default-Kennlinie). Dieser Verbrauch ist Teil
   // der gemessenen elektrischen Aufnahme der WP (kein zusätzlicher Verbraucher).
   const durchflussV = rohwert("Pump_Flow");
-  const pumpeW = heisha ? Math.round(pumpeLeistungW(durchflussV ?? 0, (wp as any).wpPumpeKennlinie)) : null;
+  const pumpeW = heisha ? Math.round(pumpeLeistungW(durchflussV ?? 0, wp.wpPumpeKennlinie)) : null;
 
   // Kühlbetrieb aus Operating_Mode_State (1=Cool, 5=Cool+DHW, 7=Auto(Cool), 8=Auto(Cool)+DHW).
   const modusRaw = rohwert("Operating_Mode_State");
@@ -422,7 +423,7 @@ router.post("/api/heishamon/profiles/:id/restore", async (req, res) => {
     if (set === "__schedule") {
       // Gespeicherten Wochen-Fahrplan zurückschreiben (reine Planung, kein SET).
       if (Array.isArray(value)) {
-        db.setWpSchedule(value as any);
+        db.setWpSchedule(value);
         mitFahrplan = true;
       }
       continue;
@@ -542,7 +543,7 @@ router.get("/api/wp/live", (req, res) => {
   res.json({ ok: true, ...wpStand(wpSrc), ...(andere.length ? { weitere: andere.map((w) => wpStand(w)) } : {}) });
 });
 
-function wpStand(wpSrc: { id: string; label: string }) {
+function wpStand(wpSrc: { id: string; label: string }): WpStand {
   // Nur Werte der letzten 15 Minuten gelten als „aktuell".
   const seit = new Date(Date.now() - 15 * 60 * 1000).toISOString().slice(0, 19);
   const latest = db.getWpLatest(seit, wpSrc.id);
@@ -555,7 +556,7 @@ function wpStand(wpSrc: { id: string; label: string }) {
   const kompf = num("Kompressorfrequenz") ?? num("_Laeuft");
   const hpState = num("Wärmepumpe Zustand");
   // Modusbestimmung: Enteisung hat Vorrang, sonst nach _ModusCode.
-  let modus: "heizen" | "warmwasser" | "enteisung" | "kuehlen" | "aus";
+  let modus: WpStand["modus"];
   if (abtau === 1) {
     modus = "enteisung";
   } else if (modusCode === 2) {
@@ -682,12 +683,12 @@ router.get("/api/waermepumpe/kpi/diag", (req, res) => {
   const wpId = wpOder(getSources(), req.query.geraet)?.id ?? db.wpSourceId();
   const rows = db.getWpData(von, bis, wpId);
   const power = db.getWpPower(von, bis, wpId);
-  const labels = [...new Set(rows.map((r: any) => r.label))];
-  const zeitpunkte = new Set(rows.map((r: any) => r.ts));
+  const labels = [...new Set(rows.map((r) => r.label))];
+  const zeitpunkte = new Set(rows.map((r) => r.ts));
   const kompRows = rows.filter(
-    (r: any) => r.label === "Kompressorfrequenz" || r.label === "Compressor_Freq" || r.label === "_Laeuft",
+    (r) => r.label === "Kompressorfrequenz" || r.label === "Compressor_Freq" || r.label === "_Laeuft",
   );
-  const kompMax = kompRows.length ? Math.max(...kompRows.map((r: any) => r.value)) : null;
+  const kompMax = kompRows.length ? Math.max(...kompRows.map((r) => r.value)) : null;
   const ersterTs = rows.length ? rows[0].ts : null;
   const letzterTs = rows.length ? rows[rows.length - 1].ts : null;
   res.json({
@@ -744,10 +745,10 @@ router.get("/api/waermepumpe/kpi/scatter", (req, res) => {
   const von = typeof req.query.von === "string" && DATUM.test(req.query.von) ? req.query.von : isoToday();
   const bis = typeof req.query.bis === "string" && DATUM.test(req.query.bis) ? req.query.bis : isoToday();
   const [anfang, ende] = von <= bis ? [von, bis] : [bis, von];
-  const rows = wpKpiJeTag(anfang, ende, wahl(req.query.geraet), (x, y, id) => db.getWpKpiRange(x, y, id)) as any[];
-  const heiz: any[] = [];
-  const ww: any[] = [];
-  const waermeHeiz: any[] = [];
+  const rows = wpKpiJeTag(anfang, ende, wahl(req.query.geraet), (x, y, id) => db.getWpKpiRange(x, y, id));
+  const heiz: unknown[] = [];
+  const ww: unknown[] = [];
+  const waermeHeiz: unknown[] = [];
   for (const zeile of rows) {
     // Heizen: COP = Wärme/Strom, Punkt nur wenn Außentemp (Heiz) + Strom + Wärme da.
     if (zeile.aussenTempHeiz != null && zeile.energieHeizKwh > 0 && zeile.waermeHeizKwh > 0) {
@@ -1108,10 +1109,10 @@ router.get("/api/waermepumpe/kpi/monat", (req, res) => {
   const rows = wpKpiJeTag(von, bis, wahl(req.query.geraet));
   const byTag = new Map(rows.map((r) => [r.tag, r]));
   const zweistellig = (n: number) => String(n).padStart(2, "0");
-  const tage: any[] = [];
+  const tage: unknown[] = [];
   for (let monatstag = 1; monatstag <= lastDay; monatstag++) {
     const tag = `${month}-${zweistellig(monatstag)}`;
-    const zeile: any = byTag.get(tag);
+    const zeile = byTag.get(tag);
     tage.push({
       tag,
       label: String(monatstag),

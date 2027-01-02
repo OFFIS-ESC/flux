@@ -222,7 +222,7 @@ router.post("/api/access/entries", (req, res) => {
   // Normalisierung. Einträge mit noch leerem Wert werden BEHALTEN (gültiger
   // Bearbeitungszustand); bei der Auswertung greifen sie ohnehin nicht.
   const clean = entries
-    .filter((e: any) => e && typeof e === "object")
+    .filter((e: unknown) => e && typeof e === "object")
     .map((eintrag: any) => ({
       id: typeof eintrag.id === "string" ? eintrag.id : String(Date.now() + Math.random()),
       art: eintrag.art === "pin" ? "pin" : eintrag.art === "kombi" ? "kombi" : "card",

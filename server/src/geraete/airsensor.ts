@@ -7,24 +7,10 @@
 //   /api/data   – Messwerte { timestamp, pm25, pm10, temperature, pressure }
 //   /api/status – Systemstatus { status, uptime, bmp085, sds011, sds_warmup, ... }
 
+import type { AirState } from "../gemeinsam/geraete/zustand.js";
 import http from "node:http";
 
-export interface AirState {
-  ok: boolean;
-  error?: string;
-  pm25?: number; // µg/m³
-  pm10?: number; // µg/m³
-  temperature?: number; // °C
-  pressure?: number; // hPa
-  messTs?: number; // Unix-Zeitstempel der Messung
-  // Systemstatus
-  systemOk?: boolean;
-  uptimeSek?: number;
-  bmp085?: boolean; // Drucksensor vorhanden/ok
-  sds011?: boolean; // Feinstaubsensor vorhanden/ok
-  sdsWarmup?: boolean; // Feinstaubsensor in Aufwärmphase
-  lastSdsAge?: number; // Sekunden seit letzter Feinstaub-Messung
-}
+export type { AirState };
 
 export interface AirConfig {
   host: string;
@@ -47,7 +33,7 @@ function airGet(host: string, pfad: string, timeoutMs = 6000): Promise<string> {
   });
 }
 
-function num(v: any): number | undefined {
+function num(v: unknown): number | undefined {
   if (v == null) return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;

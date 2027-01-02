@@ -6,7 +6,10 @@
 // Kraftstoffe) unter CC BY 4.0 bereitstellt. Benötigt einen kostenlosen API-Key
 // (UUID, per Formular bei tankerkoenig.de angefordert) und die Stations-UUID.
 
+import type { FuelPreise } from "../gemeinsam/geraete/zustand.js";
 import https from "node:https";
+
+export type { FuelPreise };
 
 export interface FuelConfig {
   apiKey: string;
@@ -30,16 +33,6 @@ export function parseStationIds(src: { fuelStationIds?: string; fuelStationId?: 
   return [...new Set(liste)];
 }
 
-export interface FuelPreise {
-  ok: boolean;
-  e5?: number | null; // Euro/Liter (oder null = führt die Sorte nicht)
-  e10?: number | null;
-  diesel?: number | null;
-  status?: string; // "open" | "closed" | "no prices"
-  stationName?: string; // Name/Ort der Tankstelle (aus detail.php, gecacht)
-  error?: string;
-}
-
 function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
   return new Promise((resolve, reject) => {
     const req = https.get(url, { timeout: timeoutMs }, (res) => {
@@ -49,7 +42,7 @@ function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
         if ((res.statusCode ?? 500) >= 400) return reject(new Error(`HTTP ${res.statusCode}`));
         try {
           resolve(JSON.parse(text));
-        } catch (e: any) {
+        } catch (e) {
           reject(new Error("Ungültige JSON-Antwort"));
         }
       });

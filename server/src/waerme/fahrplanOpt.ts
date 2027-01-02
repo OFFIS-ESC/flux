@@ -16,6 +16,7 @@
 //   - "minmax": jedes Kriterium je Tag auf [0,1] skaliert (bester/schlechtester Slot).
 // Die einstellbaren Gewichte w_* multiplizieren den jeweiligen Kriterienbeitrag.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import highsLoader from "highs";
 
 export type Normierung = "euro" | "minmax";
@@ -71,9 +72,10 @@ export interface OptErgebnis {
   error?: string;
 }
 
-let highsInstanz: any = null;
+type Highs = Awaited<ReturnType<typeof highsLoader>>;
+let highsInstanz: Highs | null = null;
 
-async function getHighs(): Promise<any> {
+async function getHighs(): Promise<Highs> {
   if (!highsInstanz) highsInstanz = await highsLoader();
   return highsInstanz;
 }
@@ -301,13 +303,13 @@ export async function optimiereFahrplan(
     let sol: any;
     try {
       sol = highs.solve(lpVerwendet);
-    } catch (se: any) {
+    } catch (se) {
       return {
         ...leer,
         lpModell: lpVerwendet,
         solverStatus: "Fehler",
-        solverLog: se?.message ?? String(se),
-        error: `Solver-Fehler: ${se?.message ?? se}`,
+        solverLog: meldungVon(se),
+        error: `Solver-Fehler: ${meldungVon(se)}`,
       };
     }
 

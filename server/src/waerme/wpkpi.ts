@@ -525,7 +525,7 @@ export async function backfillAussenTempModus(): Promise<{ aktualisiert: number 
   let aktualisiert = 0;
   try {
     const heute = lokalHeute();
-    const rows = db.getWpKpiRange("2000-01-01", heute) as any[];
+    const rows = db.getWpKpiRange("2000-01-01", heute);
     for (const r of rows) {
       if (r.aussenTempHeiz != null || r.aussenTempWw != null) continue; // schon vorhanden
       const prev = db.getWpKpiTag(vortag(r.tag));
@@ -587,7 +587,7 @@ export async function backfillPumpeEnergie(): Promise<{ aktualisiert: number }> 
   let aktualisiert = 0;
   try {
     const heute = lokalHeute();
-    const rows = db.getWpKpiRange("2000-01-01", heute) as any[];
+    const rows = db.getWpKpiRange("2000-01-01", heute);
     for (const r of rows) {
       if (r.energiePumpeKwh != null) continue; // schon berechnet
       const prev = db.getWpKpiTag(vortag(r.tag));
@@ -765,7 +765,7 @@ function eachDay(vonTag: string, bisTag: string): string[] {
 // Fehlende Tage werden berechnet. Gespeichert werden sie nur, wenn sie abgeschlossen sind und Daten haben, sonst füllte
 // sich die Datenbank mit leeren Sätzen. Der heutige Tag kommt aus dem Zwischenspeicher.
 export function aggregateWpKpiRaw(vonTag: string, bisTag: string, id: string | null = db.wpSourceId()): WpKpiTagRow[] {
-  const rows = db.getWpKpiRange(vonTag, bisTag, id) as WpKpiTagRow[];
+  const rows = db.getWpKpiRange(vonTag, bisTag, id);
   const have = new Set(rows.map((r) => r.tag));
   const out: WpKpiTagRow[] = [...rows];
   const heute = lokalHeute();

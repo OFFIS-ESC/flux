@@ -45,7 +45,7 @@ export function getReinigungen(von: string, bis: string, quelle?: string): Reini
       .prepare(
         `SELECT * FROM sauger_reinigungen WHERE start >= ? AND start <= ?${quelle ? " AND quelle = ?" : ""} ORDER BY start DESC`,
       )
-      .all(...(quelle ? [von, bis, quelle] : [von, bis])) as any[]
+      .all(...(quelle ? [von, bis, quelle] : [von, bis])) as unknown[]
   ).map(zeile);
 }
 

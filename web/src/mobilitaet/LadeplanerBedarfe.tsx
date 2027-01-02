@@ -5,9 +5,22 @@
 import { Karte, Klappzeile } from "../ui/Bausteine";
 import { DatumFeld, Formular, Haken, Mehrfach, WahlFeld, ZahlFeld } from "../ui/Formular";
 import { isoLokal, plusTage } from "../ui/zeitraum";
-import { cent, demandKwh, dtag, eur, kw, priceOn, sortDem, uid } from "./ladeplanerDaten";
+import {
+  demandKwh,
+  priceOn,
+  type ErledigteLadung as Ladung,
+  type Ladebedarf as Bedarf,
+  type Szenario,
+} from "../../../server/src/gemeinsam/ladeplaner/szenario";
+import { cent, dtag, eur, kw, sortDem, uid } from "./ladeplanerDaten";
 
-export type Edit = (fn: (s: any) => void) => void;
+export type Edit = (fn: (s: Szenario) => void) => void;
+
+// Listen eines Szenarios und wie man einen Eintrag anhängt.
+export type Listen = Pick<Szenario, "providers" | "credits" | "actions" | "demands" | "subs">;
+export type Anhaengen = <L extends keyof Listen>(liste: L, eintrag: Listen[L][number]) => void;
+
+export type Auswahl = Array<[string, string]>; // Wert und Bezeichnung
 
 // Wert eines Zahlenfelds, leer bleibt leer.
 export const zahl = (v: number | "") => v;
@@ -38,19 +51,19 @@ function ErledigteLadung({
   farbe,
   anb,
 }: {
-  ladung: any;
+  ladung: Ladung;
   nummer: number;
-  stand: any;
-  fahrt: any;
-  bearbeite: (fn: (x: any) => void) => void;
-  zahlung: [string, string][];
-  rabatte: [string, string][];
+  stand: Szenario;
+  fahrt: Bedarf;
+  bearbeite: (fn: (x: Bedarf) => void) => void;
+  zahlung: Auswahl;
+  rabatte: Auswahl;
   farbe: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 }) {
-  const anbieter = stand.providers.find((y: any) => y.id === ladung.provider);
+  const anbieter = stand.providers.find((y) => y.id === ladung.provider);
   const tarif = anbieter && fahrt.date ? priceOn(anbieter, fahrt.date) : 0;
-  const bearbeiteLadung = (fn: (x: any) => void) => bearbeite((x) => fn(x.done[nummer]));
+  const bearbeiteLadung = (fn: (x: Ladung) => void) => bearbeite((x) => fn(x.done![nummer]));
   const preis = ladung.price !== "" && ladung.price != null ? +ladung.price : tarif;
   const guthaben = zahlung.find(([v]) => v === (ladung.credit || ""))?.[1] ?? "unbekanntes Guthaben";
   const betrag = ladung.amt !== "" && ladung.amt != null ? ` (${eur(+ladung.amt)})` : "";
@@ -136,7 +149,7 @@ function ErledigteLadung({
         text="Ladevorgang entfernen"
         onClick={() =>
           bearbeite((x) => {
-            x.done.splice(nummer, 1);
+            x.done?.splice(nummer, 1);
           })
         }
       />
@@ -159,22 +172,22 @@ function Ladebedarf({
   leer,
   erster,
 }: {
-  fahrt: any;
+  fahrt: Bedarf;
   i: number;
-  stand: any;
+  stand: Szenario;
   edit: Edit;
-  geplant: (d: any) => any[];
+  geplant: (d: Bedarf) => Ladung[];
   neu: string;
   farbe: (id: string) => string;
-  zahlung: [string, string][];
-  rabatte: [string, string][];
-  anb: any;
-  leer: (d: any) => { provider: any; kwh: string; price: string; credit: string; amt: string; action: string };
-  erster: any;
+  zahlung: Auswahl;
+  rabatte: Auswahl;
+  anb: Auswahl;
+  leer: (d: Bedarf) => Ladung;
+  erster: string;
 }) {
   const done = fahrt.done ?? [];
   const menge = demandKwh(fahrt, stand);
-  const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.demands[i]));
+  const bearbeite = (fn: (x: Bedarf) => void) => edit((s) => fn(s.demands[i]));
   const plan = geplant(fahrt);
   return (
     <Klappzeile
@@ -184,9 +197,9 @@ function Ladebedarf({
       neben={
         [
           fahrt.mode === "km" && `${(+fahrt.km || 0).toLocaleString("de-DE")} km`,
-          done.length > 0 && `${kw(done.reduce((s: number, x: any) => s + (+x.kwh || 0), 0))} geladen`,
+          done.length > 0 && `${kw(done.reduce((s, x) => s + (+x.kwh || 0), 0))} geladen`,
           (fahrt.off ?? []).length > 0 &&
-            `${stand.providers.filter((p: any) => !fahrt.off.includes(p.id)).length} von ${stand.providers.length} Anbietern`,
+            `${stand.providers.filter((p) => !fahrt.off?.includes(p.id)).length} von ${stand.providers.length} Anbietern`,
         ]
           .filter(Boolean)
           .join(", ") || undefined
@@ -258,16 +271,16 @@ function Ladebedarf({
       <div className="ui-zwischen">Anbieter auf der Strecke</div>
       <Mehrfach
         label="Anbieter auf der Strecke"
-        optionen={stand.providers.map((p: any) => ({ v: p.id, l: p.name, farbe: farbe(p.id) }))}
+        optionen={stand.providers.map((p) => ({ v: p.id, l: p.name, farbe: farbe(p.id) }))}
         istGewaehlt={(v) => !(fahrt.off ?? []).includes(v)}
         onToggle={(v) =>
           bearbeite((x) => {
-            x.off = (x.off ?? []).includes(v) ? x.off.filter((y: string) => y !== v) : [...(x.off ?? []), v];
+            x.off = x.off?.includes(v) ? x.off.filter((y) => y !== v) : [...(x.off ?? []), v];
           })
         }
       />
       <div className="ui-zwischen">Schon geladen</div>
-      {done.map((ladung: any, nummer: number) => (
+      {done.map((ladung, nummer) => (
         <ErledigteLadung
           key={nummer}
           ladung={ladung}
@@ -347,34 +360,34 @@ export function Ladebedarfe({
   erster,
 }: {
   undo: (() => void) | undefined;
-  stand: any;
-  dazu: (liste: string, e: any) => void;
+  stand: Szenario;
+  dazu: Anhaengen;
   edit: Edit;
-  geplant: (d: any) => any[];
+  geplant: (d: Bedarf) => Ladung[];
   neu: string;
   farbe: (id: string) => string;
 
   name: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 
-  erster: any;
+  erster: string;
 }) {
-  const zahlung: Array<[string, string]> = [
+  const zahlung: Auswahl = [
     ["", "nur Geld"],
-    ...stand.credits.map((c: any) => [c.id, `${name(c.provider)}: ${c.name}`]),
+    ...stand.credits.map((c): [string, string] => [c.id, `${name(c.provider)}: ${c.name}`]),
     ...stand.actions
-      .filter((a: any) => a.type === "first")
-      .map((a: any) => [`bonus:${a.id}`, `${name(a.provider)}: ${a.name}`]),
+      .filter((a) => a.type === "first")
+      .map((a): [string, string] => [`bonus:${a.id}`, `${name(a.provider)}: ${a.name}`]),
   ];
 
-  const rabatte: Array<[string, string]> = [
+  const rabatte: Auswahl = [
     ["", "keine"],
     ...stand.actions
-      .filter((a: any) => (a.type || "pct") === "pct")
-      .map((a: any) => [a.id, `${name(a.provider)}: ${a.name}`]),
+      .filter((a) => (a.type || "pct") === "pct")
+      .map((a): [string, string] => [a.id, `${name(a.provider)}: ${a.name}`]),
   ];
 
-  const leer = (d: any) => ({
+  const leer = (d: Bedarf): Ladung => ({
     provider: d.done?.[d.done.length - 1]?.provider || erster,
     kwh: "",
     price: "",
@@ -391,7 +404,7 @@ export function Ladebedarfe({
           {undo && mehr("Rückgängig", undo)}
           {mehr("Neuer Bedarf", () => {
             const letzte = stand.demands
-              .map((d: any) => d.date)
+              .map((d) => d.date)
               .filter(Boolean)
               .sort()
               .pop();
@@ -416,7 +429,7 @@ export function Ladebedarfe({
       }
     >
       {stand.demands.length === 0 && <div className="ui-leer">Es ist noch kein Bedarf eingetragen.</div>}
-      {stand.demands.map((fahrt: any, i: number) => (
+      {stand.demands.map((fahrt, i) => (
         <Ladebedarf
           key={fahrt.id}
           fahrt={fahrt}

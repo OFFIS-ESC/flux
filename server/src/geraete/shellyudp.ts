@@ -23,6 +23,7 @@
 //    beruht auf Reverse-Engineering der Community. Antwortformat daher „best
 //    effort"; bei künftigen Firmwares ggf. anzupassen.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import dgram from "node:dgram";
 
 // Standard-Ports, auf denen Marstek nach einem Shelly sucht.
@@ -42,7 +43,7 @@ let running = false;
 // Baut ein Shelly-Pro-3EM-kompatibles EM.GetStatus-Ergebnis (Gen2 RPC,
 // dreiphasig). power > 0 = Bezug (der Speicher soll entladen), symmetrisch auf
 // 3 Phasen verteilt.
-function emStatusResult(power: number): Record<string, any> {
+function emStatusResult(power: number): Record<string, unknown> {
   const aufTausendstel = (v: number) => Math.round(v * 1000) / 1000;
   const aufZehntel = (v: number) => Math.round(v * 10) / 10;
   const voltage = 230.0;
@@ -90,7 +91,7 @@ function emStatusResult(power: number): Record<string, any> {
 
 // Baut ein Shelly-Pro-EM-50-kompatibles EM1.GetStatus-Ergebnis (Gen2 RPC,
 // einphasig). Die gesamte Leistung liegt auf dem einen Kanal.
-function em1StatusResult(power: number): Record<string, any> {
+function em1StatusResult(power: number): Record<string, unknown> {
   const aufTausendstel = (v: number) => Math.round(v * 1000) / 1000;
   const aufZehntel = (v: number) => Math.round(v * 10) / 10;
   const voltage = 230.0;
@@ -157,7 +158,7 @@ export function startShellyDiscovery(getInfo: InfoProvider, log?: (m: string) =>
       //  - Pro EM-50 -> EM1.GetStatus (einphasig,  src shellyproem50-…)
       //  - EM Gen3   -> EM1.GetStatus (einphasig,  src shellyemg3-…)
       for (const info of sinks) {
-        let result: Record<string, any> | null = null;
+        let result: Record<string, unknown> | null = null;
         let src: string;
         if (info.meter === "pro3em") {
           // dreiphasig: nur auf EM.GetStatus antworten (nicht auf explizites EM1)
@@ -193,8 +194,8 @@ export function startShellyDiscovery(getInfo: InfoProvider, log?: (m: string) =>
       });
 
       servers.push(sock);
-    } catch (e: any) {
-      log?.(`Shelly-Discovery bind ${port} fehlgeschlagen: ${e?.message ?? e}`);
+    } catch (e) {
+      log?.(`Shelly-Discovery bind ${port} fehlgeschlagen: ${meldungVon(e)}`);
     }
   }
 }

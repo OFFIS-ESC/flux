@@ -30,6 +30,7 @@
 //  A/B/C-Phasenleistung, Summe, chrg_nb-Flags, wifi_rssi, info_idx, dann die
 //  charge/discharge-Aufteilung nach Vorzeichen. Insgesamt 24 Felder.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import dgram from "node:dgram";
 import { CtBalancer, type CtBalancerSnapshot } from "../strom/ctBalancer.js";
 
@@ -266,8 +267,8 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
   let sock: dgram.Socket;
   try {
     sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
-  } catch (e: any) {
-    log?.(`CT-Emulation Socket-Fehler: ${e?.message ?? e}`);
+  } catch (e) {
+    log?.(`CT-Emulation Socket-Fehler: ${meldungVon(e)}`);
     running = false;
     return;
   }
@@ -352,8 +353,8 @@ export function startCtEmulation(getInfo: CtInfoProvider, log?: (m: string) => v
       log?.(`CT-Emulation lauscht auf UDP ${CT_UDP_PORT}`);
     });
     server = sock;
-  } catch (e: any) {
-    log?.(`CT-Emulation bind ${CT_UDP_PORT} fehlgeschlagen: ${e?.message ?? e}`);
+  } catch (e) {
+    log?.(`CT-Emulation bind ${CT_UDP_PORT} fehlgeschlagen: ${meldungVon(e)}`);
   }
 }
 

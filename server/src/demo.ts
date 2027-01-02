@@ -64,7 +64,7 @@ const SAUGER_ALLE = [
 function sperreNetz(): void {
   const lokal = /^(127\.0\.0\.1|::1|localhost)$/;
   const connect = net.Socket.prototype.connect;
-  net.Socket.prototype.connect = function (this: net.Socket, ...argumente: any[]) {
+  net.Socket.prototype.connect = function (this: net.Socket, ...argumente: unknown[]) {
     const erstes = Array.isArray(argumente[0]) ? argumente[0][0] : argumente[0];
     const ziel =
       typeof erstes === "object" && erstes
@@ -78,15 +78,15 @@ function sperreNetz(): void {
     }
 
     return connect.apply(this, argumente as any);
-  } as any;
+  };
 
-  dgram.Socket.prototype.send = function (this: dgram.Socket, ...a: any[]) {
+  dgram.Socket.prototype.send = function (this: dgram.Socket, ...a: unknown[]) {
     const cb = a[a.length - 1];
     if (typeof cb === "function") process.nextTick(cb, null, 0);
-  } as any;
+  };
   // Strompreise und PV-Prognose kommen aus dem Beispielhaus statt aus dem Internet.
   const holen = globalThis.fetch;
-  globalThis.fetch = async (ziel: any, opt?: any) => {
+  globalThis.fetch = async (ziel: any, opt) => {
     const url = String(ziel?.url ?? ziel);
     const robo = VALETUDO.antworte(url, opt) ?? (/^https:/.test(url) ? SAUGER.antworte(url, opt) : null);
     const j = !robo && /^https:/.test(url) ? dienst(url) : null;

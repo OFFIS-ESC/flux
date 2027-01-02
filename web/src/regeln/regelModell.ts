@@ -5,6 +5,7 @@
 // lauten. Fehlt ein Wert, den der Server zwingend braucht, zeigt die Oberfläche
 // „bitte wählen" statt eines Vorgabewerts, der gar nicht gespeichert ist.
 
+import type { HomematicWert, HueGeraet } from "../../../server/src/gemeinsam/geraete/zustand";
 import { beschreibungZu } from "../../../server/src/geraete/bausteine/beschreibungen";
 import { allgemeine, type GeraeteStand } from "../haus/geraeteStand";
 import { useEffect, useState } from "react";
@@ -47,32 +48,12 @@ export type Phase = "on" | "off";
 export type Optionen = Array<[string, string]>;
 
 // ---- Geräte und Listen für die Auswahl ------------------------------------
-interface Hue {
-  serviceId: string;
-  name: string;
-  kind: string;
-  room?: string;
-  sourceId: string;
-}
-
-interface Hub {
-  id: string;
-  name: string;
-  room?: string;
-  kind: string;
-  datapoint: string;
-  schaltbar?: boolean;
-  sourceId: string;
-  istGruppe?: boolean;
-  einheit?: string;
-}
-
 export interface Daten {
   quellen: Optionen;
   schaltbar: Optionen;
   speicher: Optionen;
-  hue: Hue[];
-  hub: Hub[];
+  hue: HueGeraet[];
+  hub: HomematicWert[];
   alarm: Optionen;
   kameras: Optionen;
   vallox: Optionen;
@@ -170,18 +151,18 @@ export interface Feldart {
   max?: number;
   h?: string;
   frei?: boolean;
-  set: (v: any) => Record<string, any>;
+  set: (v: any) => Record<string, unknown>;
 }
 
 interface Beschreibung<T> {
   l: string;
   gruppe: string;
-  std?: (d: Daten, phase: Phase) => Record<string, any>;
+  std?: (d: Daten, phase: Phase) => Record<string, unknown>;
   felder: (x: T, d: Daten, phase: Phase) => Feldart[];
   satz: (x: T, d: Daten, phase: Phase) => string;
 }
 
-const wahl = (l: string, w: any, o: Optionen, set: Feldart["set"], x: Partial<Feldart> = {}): Feldart => ({
+const wahl = (l: string, w: unknown, o: Optionen, set: Feldart["set"], x: Partial<Feldart> = {}): Feldart => ({
   art: "wahl",
   l,
   w: w == null ? "" : String(w),
@@ -190,7 +171,7 @@ const wahl = (l: string, w: any, o: Optionen, set: Feldart["set"], x: Partial<Fe
   ...x,
 });
 
-const zahl = (l: string, w: any, set: Feldart["set"], x: Partial<Feldart> = {}): Feldart => ({
+const zahl = (l: string, w: unknown, set: Feldart["set"], x: Partial<Feldart> = {}): Feldart => ({
   art: "zahl",
   l,
   w,
@@ -211,10 +192,10 @@ const jaNein = (l: string, w: boolean | undefined, ja: string, nein: string, k: 
 
 const nurEins = (o: Optionen) => (o.length === 1 ? o[0][0] : undefined);
 
-const name = (o: Optionen, id: any, leer = "?") =>
+const name = (o: Optionen, id: unknown, leer = "?") =>
   o.find(([v]) => v === String(id))?.[1] ?? (!id ? leer : o.length ? "nicht mehr vorhanden" : "…");
 
-const zahlText0 = (v: any) =>
+const zahlText0 = (v: unknown) =>
   typeof v === "number"
     ? zahlText(v, Number.isInteger(v) ? 0 : v < 10 && v > -10 ? 2 : 1)
         .replace(/(,\d*?)0+$/, "$1")
@@ -297,19 +278,19 @@ const EVCC: Optionen = [
 
 // ---- Geräte aus server/src/geraete/bausteine ---------------------------------
 const geraeteWahl = (d: Daten): Optionen => d.geraete.map((g) => [g.sourceId, g.label]);
-const beschreibungDes = (d: Daten, id: any) => beschreibungZu(d.geraete.find((g) => g.sourceId === id)?.rolle);
+const beschreibungDes = (d: Daten, id: unknown) => beschreibungZu(d.geraete.find((g) => g.sourceId === id)?.rolle);
 
-const regelpunkte = (d: Daten, id: any) =>
+const regelpunkte = (d: Daten, id: unknown) =>
   Object.entries(beschreibungDes(d, id)?.messpunkte ?? {}).filter(([, punkt]) => punkt.regel);
 
-const befehleZu = (d: Daten, id: any) => Object.entries(beschreibungDes(d, id)?.befehle ?? {});
+const befehleZu = (d: Daten, id: unknown) => Object.entries(beschreibungDes(d, id)?.befehle ?? {});
 
 // Mögliche Werte eines Messpunkts, den ein Befehl mit fester Auswahl setzt.
-const auswahlZu = (d: Daten, id: any, punkt: string | undefined) =>
+const auswahlZu = (d: Daten, id: unknown, punkt: string | undefined) =>
   befehleZu(d, id).find(([, b]) => b.punkt === punkt && b.art === "auswahl")?.[1].optionen;
 
 // Vorgabe für einen Messpunkt: Zustände prüfen auf „ein“, alles andere auf eine Schwelle.
-function punktVorgabe(d: Daten, id: any, punkt: string | undefined) {
+function punktVorgabe(d: Daten, id: unknown, punkt: string | undefined) {
   const schaltet = befehleZu(d, id).some(([, b]) => b.punkt === punkt && b.art === "schalter");
   const wert = d.geraete.find((g) => g.sourceId === id)?.werte[punkt ?? ""];
   const optionen = auswahlZu(d, id, punkt);
@@ -320,40 +301,43 @@ function punktVorgabe(d: Daten, id: any, punkt: string | undefined) {
 }
 
 // Wert einer Bedingung oder Aktion in Worten.
-function sollText(wert: any, optionen: Array<[string, string]> = [], einheit = ""): string {
+function sollText(wert: unknown, optionen: Array<[string, string]> = [], einheit = ""): string {
   if (typeof wert === "boolean") return wert ? "ein" : "aus";
   if (typeof wert === "string") return name(optionen, wert);
   return `${zahlText0(wert)} ${einheit}`.trim();
 }
 
-const geraeteVorgabe = (d: Daten, id: any) => ({ geraetId: id, ...punktVorgabe(d, id, regelpunkte(d, id)[0]?.[0]) });
+const geraeteVorgabe = (d: Daten, id: unknown) => ({
+  geraetId: id,
+  ...punktVorgabe(d, id, regelpunkte(d, id)[0]?.[0]),
+});
 
-function befehlVorgabe(d: Daten, id: any, befehl: string | undefined, phase: Phase) {
+function befehlVorgabe(d: Daten, id: unknown, befehl: string | undefined, phase: Phase) {
   const alle = befehleZu(d, id);
   const [schluessel, b] = alle.find(([k]) => k === befehl) ?? alle[0] ?? [];
   const geraetWert = b?.art === "zahl" ? (b.min ?? 0) : b?.art === "auswahl" ? b.optionen?.[0]?.[0] : phase === "on";
   return { geraetId: id, geraetBefehl: schluessel, geraetWert };
 }
 
-const evccName = (m: any) => (m === "pv" || m === "minpv" ? "Smart" : name(EVCC, m));
+const evccName = (m: unknown) => (m === "pv" || m === "minpv" ? "Smart" : name(EVCC, m));
 const seit = (c: Bedingung) => (c.forMinutes > 0 ? ` seit ${zahlText0(c.forMinutes)} min` : "");
 
 const dauer = (c: Bedingung) =>
   zahl("mindestens seit", c.forMinutes ?? 0, (v) => ({ forMinutes: v }), { e: "min", min: 0 });
 
-const hueName = (d: Daten, id: any) => {
+const hueName = (d: Daten, id: unknown) => {
   const x = d.hue.find((h) => h.serviceId === id);
   return x ? `${x.name}${x.room ? ` (${x.room})` : ""}` : !id ? "?" : d.hue.length ? "nicht mehr vorhanden" : "…";
 };
 
-const hubDev = (d: Daten, id: any) => d.hub.find((h) => h.id === id);
+const hubDev = (d: Daten, id: unknown) => d.hub.find((h) => h.id === id);
 
-const hubName = (d: Daten, id: any) => {
+const hubName = (d: Daten, id: unknown) => {
   const x = hubDev(d, id);
   return x ? `${x.name}${x.room ? ` (${x.room})` : ""}` : !id ? "?" : d.hub.length ? "nicht mehr vorhanden" : "…";
 };
 
-const hubListe = (l: Hub[]): Optionen =>
+const hubListe = (l: HomematicWert[]): Optionen =>
   l.map((x) => [x.id, `${x.istGruppe ? "Gruppe " : ""}${x.name}${x.room ? `, ${x.room}` : ""} (${x.datapoint})`]);
 
 const hubArt = (kind?: string) =>

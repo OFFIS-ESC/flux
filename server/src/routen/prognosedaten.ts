@@ -324,7 +324,7 @@ export const steuerIds = (): Array<string | null> => {
 };
 
 const tageVon = (von: string, bis: string, ids: Array<string | null>) =>
-  wpKpiJeTag(von, bis, ids, (a, b, id) => db.getWpKpiRange(a, b, id)) as any[];
+  wpKpiJeTag(von, bis, ids, (a, b, id) => db.getWpKpiRange(a, b, id));
 
 // Gerade durch die gemessenen Arbeitszahlen über der Außentemperatur. null bei zu wenigen Tagen.
 export function schaetzeCopRegression(ids = steuerIds()): { a: number; b: number } | null {
@@ -440,7 +440,7 @@ export function heizwaermeTage(tage = 120, ids = wpAuswahl()): Array<{ tag: stri
 
   return tageVon(iso(tage), iso(1), ids)
     .filter((r) => r.aussenTempTag != null)
-    .map((r) => ({ tag: r.tag, aussen: r.aussenTempTag, kwh: r.waermeHeizKwh ?? 0 }));
+    .map((r) => ({ tag: r.tag, aussen: r.aussenTempTag!, kwh: r.waermeHeizKwh ?? 0 }));
 }
 
 // Wärmebedarf für den Fahrplan: gemessen, sonst aus der Gebäudehülle. Fehlt beides, gelten die Ersatzwerte in

@@ -87,7 +87,7 @@ export function liesPlan(roh: any, raeume: Set<string>): Plan | undefined {
             Array.isArray(r.punkte) &&
             r.punkte.length >= 3 &&
             r.punkte.length <= 40 &&
-            r.punkte.every((q: any) => Array.isArray(q) && grenze(q[0], -200, 200) && grenze(q[1], -200, 200)) &&
+            r.punkte.every((q: unknown) => Array.isArray(q) && grenze(q[0], -200, 200) && grenze(q[1], -200, 200)) &&
             (vorhanden.add(r.raum), true),
         )
         .map((r: any) => ({ raum: r.raum, punkte: r.punkte.map((q: any) => [rund(q[0], 3), rund(q[1], 3)] as Punkt) })),

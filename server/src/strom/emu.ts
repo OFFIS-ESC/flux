@@ -19,7 +19,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 type Tagestyp = "WT" | "SA" | "FT";
 type MonatsProfil = Record<string, Record<Tagestyp, number[]>>;
-type AllProfiles = Record<string, MonatsProfil>;
+// Lastprofile nach Namen.
+export type AllProfiles = Record<string, MonatsProfil>;
 
 // Eingebaute Profile (read-only) aus der mitgelieferten JSON.
 const builtinProfiles: AllProfiles = JSON.parse(readFileSync(path.join(__dirname, "..", "emu_profiles.json"), "utf8"));

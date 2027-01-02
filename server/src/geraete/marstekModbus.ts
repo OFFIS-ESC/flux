@@ -210,7 +210,7 @@ function withClient<T>(
     socket.connect(port, host, async () => {
       try {
         finish(null, await aufgabe(client));
-      } catch (e: any) {
+      } catch (e) {
         finish(e instanceof Error ? e : new Error(String(e)));
       }
     });

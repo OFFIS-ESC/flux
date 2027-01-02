@@ -27,8 +27,8 @@ export interface MarstekReading {
   // Rohantworten je Methode (soweit erhalten)
   device?: Record<string, any>;
   es?: Record<string, any>;
-  bat?: Record<string, any>;
-  em?: Record<string, any>;
+  bat?: Record<string, unknown>;
+  em?: Record<string, unknown>;
 }
 
 // Extrahiert Host und Port aus einer konfigurierten URL bzw. IP-Angabe.
@@ -69,7 +69,7 @@ function udpRequest(
   return new Promise((resolve) => {
     const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
     let done = false;
-    const finish = (val: Record<string, any> | null) => {
+    const finish = (val: Record<string, unknown> | null) => {
       if (done) return;
       done = true;
       try {
@@ -218,7 +218,7 @@ export function marstekBatteryPowerW(lesung: MarstekReading): number | null {
   return null;
 }
 
-function numOrNull(v: any): number | null {
+function numOrNull(v: unknown): number | null {
   return typeof v === "number" && isFinite(v) ? v : null;
 }
 
@@ -291,7 +291,7 @@ export interface MarstekStructured {
   raw: MarstekField[];
 }
 
-function zahl(v: any): number | null {
+function zahl(v: unknown): number | null {
   return typeof v === "number" && isFinite(v) ? v : null;
 }
 
@@ -362,7 +362,7 @@ export function marstekStructured(lesung: MarstekReading): MarstekStructured {
 // Batterietemperatur: die Firmware liefert sie in 0,1 °C (z. B. 310 = 31 °C).
 // Plausible Rohwerte > 80 werden durch 10 geteilt; echte Temperaturen liegen
 // darunter und bleiben unverändert.
-function tempCorrected(v: any): number | null {
+function tempCorrected(v: unknown): number | null {
   const x = typeof v === "number" && isFinite(v) ? v : null;
   if (x == null) return null;
   return x > 80 ? x / 10 : x;
@@ -371,7 +371,7 @@ function tempCorrected(v: any): number | null {
 // Netzbezug/-einspeisung gesamt (für die Rohdaten-Tabelle, Einheit Wh): die
 // Firmware meldet diese beiden Zähler um Faktor 10 zu klein (anders als PV-/
 // Last-Energie). Daher ×10.
-function gridEnergyWh(v: any): number | null {
+function gridEnergyWh(v: unknown): number | null {
   const x = typeof v === "number" && isFinite(v) ? v : null;
   if (x == null) return null;
   return x * 10;
@@ -379,7 +379,7 @@ function gridEnergyWh(v: any): number | null {
 
 // Wie gridEnergyWh, aber als kWh für die Kacheln: Rohwert ist in Wh und um
 // Faktor 10 zu klein -> ×10, dann /1000.
-function gridEnergyKwh(v: any): number | null {
+function gridEnergyKwh(v: unknown): number | null {
   const wh = gridEnergyWh(v);
   return wh == null ? null : wh / 1000;
 }
@@ -407,8 +407,8 @@ export async function setMarstekMode(
   mode: MarstekMode,
   opts: { power?: number; durationS?: number } = {},
   timeoutMs = 4000,
-): Promise<{ ok: boolean; response: Record<string, any> | null; error?: string }> {
-  let config: Record<string, any>;
+): Promise<{ ok: boolean; response: Record<string, unknown> | null; error?: string }> {
+  let config: Record<string, unknown>;
   switch (mode) {
     case "Auto":
       config = { mode: "Auto", auto_cfg: { enable: 1 } };

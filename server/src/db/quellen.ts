@@ -3,6 +3,7 @@
 
 // Messquellen, Räume, Abnehmer und eigene Profile.
 
+import type { AllProfiles } from "../strom/emu.js";
 import { uebernimmAlt } from "../quellen/zuordnung.js";
 import { is42cRole, type SourceConfig } from "../quellen/sources.js";
 import type { Abnehmer } from "../types.js";
@@ -192,7 +193,7 @@ export function saveAbnehmer(list: Abnehmer[]): void {
 
 // --- Benutzerdefinierte Lastprofile (für den Emulations-Simulator) ---
 // JSON { profilName: { monat: { WT/SA/FT: [96] } } }.
-export function loadCustomProfiles(): Record<string, any> {
+export function loadCustomProfiles(): AllProfiles {
   try {
     const obj = JSON.parse(getSetting("customProfiles") ?? "{}");
     if (obj && typeof obj === "object") return obj;
@@ -204,7 +205,7 @@ export function loadCustomProfiles(): Record<string, any> {
 }
 
 // Eigene Lastprofile speichern.
-export function saveCustomProfiles(profiles: Record<string, any>): void {
+export function saveCustomProfiles(profiles: AllProfiles): void {
   setSetting("customProfiles", JSON.stringify(profiles));
 }
 

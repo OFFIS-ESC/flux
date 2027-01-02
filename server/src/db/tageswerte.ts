@@ -137,7 +137,7 @@ export function getViertelstundenTage(): string[] {
 // Tageswert aus den Viertelstunden berechnen. true, wenn etwas geschrieben wurde.
 export function rebuildHistoryFromViertelstunden(date: string, overwrite = false): boolean {
   if (!overwrite && getHistoryByDate(date)) return false;
-  const summen = aggViertelStmt.get(date) as any;
+  const summen = aggViertelStmt.get(date);
   if (!summen || summen.n === 0) return false;
   const verbrauchPv = summen.verbrauchPv as number;
   const verbrauchSpeicher = summen.verbrauchSpeicher as number;

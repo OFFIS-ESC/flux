@@ -109,7 +109,7 @@ export function useTarif<Z extends object = never>(
   const akt = (b: Block) => zeiten[b].find((z) => z.id === wahl[b]) ?? giltAm(zeiten[b], heute)!;
   const setzeListe = (b: Block, l: Zeitraum[]) =>
     setEntwurf({ zeiten: { ...zeiten, [b]: l }, zusatz: entwurf?.zusatz ?? null });
-  const setze = (b: Block, p: Record<string, any>) => {
+  const setze = (b: Block, p: Record<string, unknown>) => {
     const a = akt(b);
     setzeListe(
       b,

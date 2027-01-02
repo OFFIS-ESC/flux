@@ -12,35 +12,11 @@
 //   - API-Key: Header "X-Api-Key: <key>"
 //   - HTTP-Digest: Benutzer (oft "maker") + Passwort (der API-Key)
 
+import type { PrusaState } from "../gemeinsam/geraete/zustand.js";
 import http from "node:http";
 import crypto from "node:crypto";
 
-export interface PrusaState {
-  ok: boolean;
-  error?: string;
-  // Drucker
-  state?: string; // z.B. "PRINTING", "OPERATIONAL", "IDLE"
-  tempNozzle?: number; // Düsentemperatur
-  tempNozzleTarget?: number;
-  tempBed?: number; // Betttemperatur
-  tempBedTarget?: number;
-  axisX?: number;
-  axisY?: number;
-  axisZ?: number;
-  flow?: number; // %
-  speed?: number; // %
-  fanHotend?: number;
-  fanPrint?: number;
-  // Job
-  jobAktiv?: boolean;
-  jobDatei?: string; // Dateiname
-  jobFortschritt?: number; // %
-  jobRestzeitSek?: number; // geschätzte Restzeit
-  jobDruckzeitSek?: number; // bisher gedruckt
-  // Version
-  firmware?: string;
-  hostname?: string;
-}
+export type { PrusaState };
 
 export interface PrusaConfig {
   host: string;
@@ -76,7 +52,7 @@ function prusaGet(cfg: PrusaConfig, pfad: string, timeoutMs = 6000): Promise<{ s
               try {
                 const authHeader = digestAntwort(cfg, "GET", pfad, String(res.headers["www-authenticate"]));
                 anfrage({ Authorization: authHeader }, false);
-              } catch (e: any) {
+              } catch (e) {
                 reject(e);
               }
 
@@ -131,7 +107,7 @@ function digestAntwort(cfg: PrusaConfig, methode: string, uri: string, challenge
   return `Digest username="${user}", realm="${realm}", nonce="${nonce}", uri="${uri}", response="${response}"${teile.opaque ? `, opaque="${teile.opaque}"` : ""}${extra}`;
 }
 
-function num(v: any): number | undefined {
+function num(v: unknown): number | undefined {
   if (v == null) return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;

@@ -3,6 +3,7 @@
 
 // Seite „Elektroauto“: Ladezustand und Laden über evcc, Fahrzeug und Ladevorgänge zu Hause und unterwegs.
 
+import type { Wallbox } from "../../../server/src/gemeinsam/geraete/zustand";
 import { ladestand, type FahrzeugKurz } from "./ladestand";
 import { useEffect, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -50,36 +51,6 @@ interface Unterwegs {
   kwh: number;
   kosten: number | null;
   guthaben?: number;
-}
-
-interface EvccDev {
-  sourceId: string;
-  label: string;
-  ok: boolean;
-  error?: string;
-  title?: string;
-  mode?: string;
-  connected?: boolean;
-  charging?: boolean;
-  chargePower?: number;
-  chargedEnergy?: number;
-  sessionEnergy?: number;
-  vehicleSoc?: number;
-  vehicleRange?: number;
-  vehicleTitle?: string;
-  limitSoc?: number;
-  phasesActive?: number;
-  chargeDuration?: number;
-  chargeRemainingDuration?: number;
-  phasesConfigured?: number;
-  minCurrent?: number;
-  maxCurrent?: number;
-  alwaysCharge?: string;
-  neueModusApi?: boolean;
-  phasesEnabled?: number;
-  phasen1p3p?: boolean;
-  nurLesen?: boolean;
-  statusBekannt?: boolean;
 }
 
 const MODI: Array<{ v: string; l: string }> = [
@@ -886,7 +857,7 @@ function SpinneSonnenanteil({ sessions, jahre }: { sessions: EvccSession[]; jahr
 }
 
 export function ElektroautoPage() {
-  const [devs, setDevs] = useState<EvccDev[]>([]);
+  const [devs, setDevs] = useState<Wallbox[]>([]);
   const [fahrzeuge, setFahrzeuge] = useState<FahrzeugKurz[]>([]);
   const [laden, setLaden] = useState(true);
   const [fehler, setFehler] = useState<string | null>(null);
@@ -923,7 +894,7 @@ export function ElektroautoPage() {
     return () => clearInterval(wecker);
   }, []);
 
-  const sende = (pfad: string, body: Record<string, unknown>, sofort?: Partial<EvccDev>) => {
+  const sende = (pfad: string, body: Record<string, unknown>, sofort?: Partial<Wallbox>) => {
     setFehler(null);
     if (sofort) setDevs((ds) => ds.map((d) => (d.sourceId === body.sourceId ? { ...d, ...sofort } : d)));
     fetch(`api/evcc/${pfad}`, {

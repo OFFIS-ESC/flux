@@ -4,6 +4,7 @@
 // MQTT-Anbindung für Quellen und Senken: Verbindungen bündeln, Topics abonnieren, zuletzt
 // empfangene Werte vorhalten und Nachrichten senden.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { createHash } from "node:crypto";
 import mqtt from "mqtt";
 import type { MqttClient, IClientOptions } from "mqtt";
@@ -159,7 +160,7 @@ function getOrCreateConn(quelle: SourceConfig, onLog?: (msg: string) => void): C
     conn!.connected = false;
   });
   client.on("error", (err) => {
-    conn!.lastError = err?.message ?? String(err);
+    conn!.lastError = meldungVon(err);
     if (onLog) onLog(`MQTT error ${src.mqttUrl}: ${conn!.lastError}`);
   });
   client.on("message", (topic, payload, paket) => {
@@ -368,7 +369,7 @@ export function testMqttSource(quelle: SourceConfig, timeoutMs = 8000): Promise<
     });
 
     client.on("message", (_topic, payload) => finish(null, payload.toString()));
-    client.on("error", (err) => finish(new Error(err?.message ?? String(err))));
+    client.on("error", (err) => finish(new Error(meldungVon(err))));
   });
 }
 
@@ -446,7 +447,7 @@ function getOrCreatePubConn(zugang: MqttAuthConfig, onLog?: (msg: string) => voi
     conn!.connected = false;
   });
   client.on("error", (err) => {
-    conn!.lastError = err?.message ?? String(err);
+    conn!.lastError = meldungVon(err);
     if (onLog) onLog(`MQTT publish ${cfg.mqttUrl}: ${conn!.lastError}`);
   });
   pubConns.set(key, conn);
@@ -467,8 +468,8 @@ export function publishExtHemsMqtt(
   // Auch wenn (noch) nicht verbunden: mqtt.js puffert und sendet nach Connect.
   try {
     conn.client.publish(topic, payload, { qos: 0, retain });
-  } catch (e: any) {
-    if (onLog) onLog(`MQTT publish ${topic}: ${e?.message ?? String(e)}`);
+  } catch (e) {
+    if (onLog) onLog(`MQTT publish ${topic}: ${meldungVon(e)}`);
   }
 }
 

@@ -118,6 +118,31 @@ Wie die Teile zusammenarbeiten, steht in [ARCHITEKTUR.md](ARCHITEKTUR.md).
 | [huelle.ts](../server/src/gemeinsam/anlage/huelle.ts) | Gebäudehülle: Aufbauten des Hauses und Außenflächen je Raum. Diese Datei liegt gleichlautend in server/src/anlage und web/src/anlage, test/heizlast.test.ts prüft das. Sie importiert nichts. |
 | [modell.ts](../server/src/gemeinsam/anlage/modell.ts) | Anlagenmodell: Was steht im Haus, und wie ist es verbunden? Unabhängig davon, was gemessen wird. |
 
+## server/src/gemeinsam
+
+`server/src/gemeinsam`, 1 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [fehlermeldung.ts](../server/src/gemeinsam/fehlermeldung.ts) | Text eines abgefangenen Fehlers. In JavaScript lässt sich alles werfen, nicht nur ein Error. |
+
+## server/src/gemeinsam/geraete
+
+`server/src/gemeinsam/geraete`, 1 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [zustand.ts](../server/src/gemeinsam/geraete/zustand.ts) | Messwerte und Zustände der Geräte, so wie der Server sie liest und an die Oberfläche weitergibt. Fehlt ein Feld, hat das Gerät den Wert nicht gemeldet. |
+
+## server/src/gemeinsam/ladeplaner
+
+`server/src/gemeinsam/ladeplaner`, 2 Dateien
+
+| Datei | Aufgabe |
+|---|---|
+| [plan.ts](../server/src/gemeinsam/ladeplaner/plan.ts) | Ladeplaner: Aufbau des fertigen Plans. Der Server rechnet ihn aus, die Oberfläche zeigt ihn. Beträge in Euro. |
+| [szenario.ts](../server/src/gemeinsam/ladeplaner/szenario.ts) | Ladeplaner: Aufbau eines Szenarios, so wie es gespeichert wird, und die Rechenregeln dazu. Server und Oberfläche lesen beide diese Datei. Die Feldnamen stehen in gespeicherten Daten und bleiben deshalb. |
+
 ## Gemeinsam: Saugroboter
 
 `server/src/gemeinsam/sauger`, 1 Dateien

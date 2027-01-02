@@ -11,6 +11,7 @@
 //
 // Die Vorlage der App liegt im Ordner homeassistant-app.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import http, { type IncomingMessage, type RequestListener } from "node:http";
 import { lookup } from "node:dns/promises";
 import { ALS_APP } from "../config.js";
@@ -70,8 +71,8 @@ export async function starteSeitenleiste(app: RequestListener): Promise<void> {
   }
 }
 
-const scheitert = (e: any) => {
-  const m = `Die Seitenleiste von Home Assistant ist nicht verfügbar: ${e?.message ?? e}`;
+const scheitert = (e: unknown) => {
+  const m = `Die Seitenleiste von Home Assistant ist nicht verfügbar: ${meldungVon(e)}`;
   console.error(m);
   db.addLog(db.LOG_LEVELS.warn, "homeassistant", m);
 };

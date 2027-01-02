@@ -10,6 +10,7 @@
 // einem Ergebnis-Text (aufgenommene Energie, Temperaturänderung), der beim
 // Ausschalten aus den Werten zu Beginn/Ende gebildet wird.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { bausteinStand, schalteBaustein } from "../geraete/bausteine/bausteine.js";
 import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import { behoben, stoerung } from "../betrieb/stoerungen.js";
@@ -1665,8 +1666,8 @@ async function aktionGeraet(sources: SourceConfig[], action: RuleAction, einscha
   let fehler: string | undefined;
   try {
     await schalteBaustein(quelle, befehl, soll);
-  } catch (e: any) {
-    fehler = e?.message ?? String(e);
+  } catch (e) {
+    fehler = meldungVon(e);
   }
   db.addRuleLog(rule.id, rule.name, soll === false ? "off" : "on", fehler ? `${text} fehlgeschlagen: ${fehler}` : text);
   melde(rule, `geraet:${quelle.id}`, !fehler, quelle.label, fehler);
@@ -1808,7 +1809,7 @@ async function aktionAcSpeicher(
   rule: AutomationRule,
   einschalten: boolean,
 ) {
-  const src = sources.find((s) => s.id === action.targetSourceId) as any;
+  const src = sources.find((s) => s.id === action.targetSourceId);
   if (!src || src.role !== "acBattery" || src.connection !== "modbus") {
     db.addLog(
       db.LOG_LEVELS.warn,
@@ -1863,14 +1864,14 @@ async function aktionAcSpeicher(
     }
 
     melde(rule, `ac:${src.id}`, true, src.label);
-  } catch (e: any) {
+  } catch (e) {
     db.addLog(
       db.LOG_LEVELS.error,
       "rules",
-      `Regel „${rule.name}": AC-Speicher-Ansteuerung fehlgeschlagen: ${e?.message ?? e}`,
+      `Regel „${rule.name}": AC-Speicher-Ansteuerung fehlgeschlagen: ${meldungVon(e)}`,
     );
 
-    melde(rule, `ac:${src.id}`, false, src.label, e?.message ?? String(e));
+    melde(rule, `ac:${src.id}`, false, src.label, meldungVon(e));
   }
 }
 

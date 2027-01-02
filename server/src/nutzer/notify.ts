@@ -7,6 +7,7 @@
 // <server>/<topic> gesendet, Abonnenten dieses Topics (App/Browser) erhalten
 // sie als Push. Titel, Priorität und Tags werden über HTTP-Header übergeben.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import * as db from "../db.js";
 import { behoben, erklaere, stoerung } from "../betrieb/stoerungen.js";
 
@@ -59,7 +60,7 @@ async function sendToChannel(
     if (!res.ok) return { ok: false, grund: nichtZugestellt(kanal, new Error(`HTTP ${res.status}`)) };
     behoben(`push:${kanal.id}`);
     return { ok: true };
-  } catch (e: any) {
+  } catch (e) {
     return { ok: false, grund: nichtZugestellt(kanal, e) };
   }
 }
@@ -83,8 +84,8 @@ function nichtZugestellt(kanal: db.NtfyChannel, fehler: unknown): string {
 function protokolliere(message: string, opts: NtfyOptions, kanal: string, grund?: string): void {
   try {
     db.addPushLog({ titel: opts.title ?? "", text: message, kanal, gesendet: !grund, grund });
-  } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "push", `Protokoll der Push-Nachrichten: ${e?.message ?? e}`);
+  } catch (e) {
+    db.addLog(db.LOG_LEVELS.warn, "push", `Protokoll der Push-Nachrichten: ${meldungVon(e)}`);
   }
 }
 
@@ -167,8 +168,8 @@ export async function sendNtfyTest(): Promise<{ ok: boolean; error?: string }> {
     clearTimeout(timer);
     if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
     return { ok: true };
-  } catch (e: any) {
-    return { ok: false, error: e?.message ?? String(e) };
+  } catch (e) {
+    return { ok: false, error: meldungVon(e) };
   }
 }
 

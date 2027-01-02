@@ -3,6 +3,7 @@
 
 // Schnittstellen für Ausgabewerte, die andere Geräte abholen (zum Beispiel als nachgebildeter Shelly).
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import * as db from "../db.js";
 import { registerCtDevice } from "../geraete/marstekCloud.js";
@@ -100,7 +101,7 @@ router.post("/api/sinks/register-ct", async (req, res) => {
     const result = await registerCtDevice({ mailbox, password, deviceType });
     // Bei Erfolg CT-MAC in die Senke übernehmen (falls sinkId übergeben).
     if (result.ok && result.ctMac && sinkId) {
-      const sinks = getSinks().map((s: any) => (s.id === sinkId ? { ...s, ctMac: result.ctMac } : s));
+      const sinks = getSinks().map((s) => (s.id === sinkId ? { ...s, ctMac: result.ctMac } : s));
       setSinks(sinks);
     }
     // Zugangsdaten NICHT loggen – nur das Ergebnis (ohne Klartext-Credentials).
@@ -112,7 +113,7 @@ router.post("/api/sinks/register-ct", async (req, res) => {
 
     res.json(result);
   } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "marstek-cloud", `CT-Registrierung fehlgeschlagen: ${e?.message ?? e}`);
+    db.addLog(db.LOG_LEVELS.warn, "marstek-cloud", `CT-Registrierung fehlgeschlagen: ${meldungVon(e)}`);
     res.status(400).json({ ok: false, error: e?.message ?? "Registrierung fehlgeschlagen" });
   }
 });

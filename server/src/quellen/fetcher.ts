@@ -4,6 +4,7 @@
 // Liest die Werte einer Quelle, gleich welcher Art: REST, MQTT, Modbus, Home Assistant und
 // die Anbindungen mit eigenem Protokoll. Jede Art liefert dieselben Felder (readSource).
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { leseBaustein } from "../geraete/bausteine/bausteine.js";
 import { istBaustein } from "../geraete/bausteine/beschreibungen.js";
 import { leseHaus } from "../homeassistant/hausgeraete.js";
@@ -30,7 +31,7 @@ import {
 import { readMarstekModbus, isMarstekModbusModel } from "../geraete/marstekModbus.js";
 import { httpGetJson } from "../netzwerk/httpClient.js";
 
-const numOr = (v: any): number | null => (typeof v === "number" && isFinite(v) ? v : null);
+const numOr = (v: unknown): number | null => (typeof v === "number" && isFinite(v) ? v : null);
 
 // Liest einen Wert per Punkt-Pfad aus einem Objekt.
 // Unterstützt:
@@ -289,8 +290,8 @@ async function leseHausSystem(src: SourceConfig) {
         ...(anzahl("contact") ? [{ label: "Kontakte offen", value: `${offen} / ${anzahl("contact")}`, unit: "" }] : []),
       ],
     };
-  } catch (e: any) {
-    const error = e?.message ?? String(e);
+  } catch (e) {
+    const error = meldungVon(e);
     setHubSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] });
     setHueSnapshot(src.id, { ok: false, error, geraeteAnzahl: 0, subDevices: [] });
     throw e;
@@ -399,7 +400,7 @@ async function leseModbusSpeicher(src: SourceConfig) {
 }
 
 async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
-  let doc: any;
+  let doc: unknown;
 
   if (src.role === "brennstoff" && (src.bsMessung === "hand" || src.bsMessung === "laufzeit")) {
     return { values: {}, display: [] }; // kein Gerät
@@ -411,8 +412,8 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
       const r = extractFields(h.src, h.doc);
       if (src.role === "evcc") setEvccState(src.id, { ...wallboxZustand(r), title: src.label });
       return r;
-    } catch (e: any) {
-      if (src.role === "evcc") setEvccState(src.id, { ok: false, nurLesen: true, error: e?.message ?? String(e) });
+    } catch (e) {
+      if (src.role === "evcc") setEvccState(src.id, { ok: false, nurLesen: true, error: meldungVon(e) });
       throw e;
     }
   }
@@ -565,7 +566,7 @@ async function leseGeraet(src: SourceConfig): Promise<SourceReadResult> {
 }
 
 // In-Memory-Cache der rohen HeishaMon-JSON je Quelle (flüchtig, nicht persistiert).
-const heishaRawCache = new Map<string, { doc: any; at: number }>();
+const heishaRawCache = new Map<string, { doc: unknown; at: number }>();
 
 // Einen einzelnen HeishaMon-Datenpunkt aus der zuletzt gelesenen Rohantwort lesen
 // (über die Array-Struktur heatpump[Name=...].Value). null, wenn nicht vorhanden.
@@ -585,7 +586,7 @@ export function heishaRawVorhanden(sourceId: string): boolean {
 
 // Extrahiert aus einem bereits geladenen JSON-Dokument die konfigurierten Felder.
 // Von readSource (REST/MQTT-Cache) und vom MQTT-Verbindungstest genutzt.
-export function extractFields(src: SourceConfig, doc: any): SourceReadResult {
+export function extractFields(src: SourceConfig, doc: unknown): SourceReadResult {
   const values: Partial<Record<Metric, number>> = {};
   const display: Anzeige[] = [];
 

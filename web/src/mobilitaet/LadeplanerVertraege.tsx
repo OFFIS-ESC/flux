@@ -5,11 +5,17 @@
 import type { ReactNode } from "react";
 import { Karte, Klappzeile } from "../ui/Bausteine";
 import { DatumFeld, Formular, Haken, TextFeld, WahlFeld, ZahlFeld } from "../ui/Formular";
-import { type Edit, zahl, mehr, Weg } from "./LadeplanerBedarfe";
+import type {
+  Abo as AboTarif,
+  Aktion as Aktionsangaben,
+  Guthaben as Guthabenangaben,
+  Szenario,
+} from "../../../server/src/gemeinsam/ladeplaner/szenario";
+import { type Anhaengen, type Auswahl, type Edit, zahl, mehr, Weg } from "./LadeplanerBedarfe";
 import { cent, dlang, eur, uid } from "./ladeplanerDaten";
 
 // Zeitraum als Text, „unbefristet“ ohne Anfang und Ende.
-export const spanne = (von: string, bis: string) =>
+export const spanne = (von: string | undefined, bis: string | undefined) =>
   von && bis ? `${dlang(von)} bis ${dlang(bis)}` : von ? `ab ${dlang(von)}` : bis ? `bis ${dlang(bis)}` : "unbefristet";
 
 // Unterpunkt eines Eintrags mit eigenem Knopf zum Entfernen.
@@ -32,15 +38,15 @@ function Guthaben({
   name,
   anb,
 }: {
-  guthaben: any;
+  guthaben: Guthabenangaben;
   i: number;
   edit: Edit;
   neu: string;
   farbe: (id: string) => string;
   name: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 }) {
-  const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.credits[i]));
+  const bearbeite = (fn: (x: Guthabenangaben) => void) => edit((s) => fn(s.credits[i]));
   const kauf = guthaben.erwerb === "kauf";
   const gut = guthaben.kind === "voucher";
   return (
@@ -49,7 +55,7 @@ function Guthaben({
       punkt={farbe(guthaben.provider)}
       name={`${name(guthaben.provider)}: ${guthaben.name}`}
       wert={gut ? `${guthaben.count || 0} × ${eur(+guthaben.value)}` : eur(+guthaben.value)}
-      neben={`${kauf ? `kaufbar für ${eur(+guthaben.price)}` : +guthaben.price > 0 ? `bezahlt ${eur(+guthaben.price)}` : "kostenlos"}, ${spanne(guthaben.from, guthaben.to)}`}
+      neben={`${kauf ? `kaufbar für ${eur(Number(guthaben.price))}` : Number(guthaben.price) > 0 ? `bezahlt ${eur(Number(guthaben.price))}` : "kostenlos"}, ${spanne(guthaben.from, guthaben.to)}`}
     >
       <Formular>
         <TextFeld
@@ -185,14 +191,14 @@ export function GuthabenUndGutscheine({
   name,
   anb,
 }: {
-  dazu: (liste: string, e: any) => void;
-  erster: any;
-  stand: any;
+  dazu: Anhaengen;
+  erster: string;
+  stand: Szenario;
   edit: Edit;
   neu: string;
   farbe: (id: string) => string;
   name: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 }) {
   return (
     <Karte
@@ -229,7 +235,7 @@ export function GuthabenUndGutscheine({
         </>
       }
     >
-      {stand.credits.map((guthaben: any, i: number) => (
+      {stand.credits.map((guthaben, i) => (
         <Guthaben
           key={guthaben.id}
           guthaben={guthaben}
@@ -255,15 +261,15 @@ function Aktion({
   name,
   anb,
 }: {
-  aktion: any;
+  aktion: Aktionsangaben;
   i: number;
   edit: Edit;
   neu: string;
   farbe: (id: string) => string;
   name: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 }) {
-  const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.actions[i]));
+  const bearbeite = (fn: (x: Aktionsangaben) => void) => edit((s) => fn(s.actions[i]));
   const aktionsart = aktion.type || "pct";
   return (
     <Klappzeile
@@ -275,8 +281,8 @@ function Aktion({
         aktionsart === "pct"
           ? `${aktion.uses || 0} × −${aktion.pct || 0} %`
           : aktionsart === "cb"
-            ? `${cent(+aktion.rate)} je kWh`
-            : `bis ${eur(Math.max(0, ...(aktion.tiers ?? []).map((x: any) => +x.reward || 0)))}`
+            ? `${cent(Number(aktion.rate))} je kWh`
+            : `bis ${eur(Math.max(0, ...(aktion.tiers ?? []).map((x) => +x.reward || 0)))}`
       }
     >
       <Formular>
@@ -403,13 +409,13 @@ function Aktion({
       {aktionsart === "first" && (
         <>
           <div className="ui-zwischen">Bonusstufen</div>
-          {(aktion.tiers ?? []).map((stufe: any, nummer: number) => (
+          {(aktion.tiers ?? []).map((stufe, nummer) => (
             <Teil
               key={nummer}
               text="Stufe entfernen"
               onWeg={() =>
                 bearbeite((y) => {
-                  y.tiers.splice(nummer, 1);
+                  y.tiers?.splice(nummer, 1);
                 })
               }
             >
@@ -420,7 +426,7 @@ function Aktion({
                 wert={stufe.min}
                 onChange={(v) =>
                   bearbeite((y) => {
-                    y.tiers[nummer].min = zahl(v);
+                    y.tiers![nummer].min = zahl(v);
                   })
                 }
               />
@@ -431,7 +437,7 @@ function Aktion({
                 wert={stufe.reward}
                 onChange={(v) =>
                   bearbeite((y) => {
-                    y.tiers[nummer].reward = zahl(v);
+                    y.tiers![nummer].reward = zahl(v);
                   })
                 }
               />
@@ -469,14 +475,14 @@ export function Aktionen({
   name,
   anb,
 }: {
-  dazu: (liste: string, e: any) => void;
-  erster: any;
-  stand: any;
+  dazu: Anhaengen;
+  erster: string;
+  stand: Szenario;
   edit: Edit;
   neu: string;
   farbe: (id: string) => string;
   name: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 }) {
   return (
     <Karte
@@ -504,7 +510,7 @@ export function Aktionen({
         </p>
       }
     >
-      {stand.actions.map((aktion: any, i: number) => (
+      {stand.actions.map((aktion, i) => (
         <Aktion key={aktion.id} aktion={aktion} i={i} edit={edit} neu={neu} farbe={farbe} name={name} anb={anb} />
       ))}
     </Karte>
@@ -521,15 +527,15 @@ function Abo({
   name,
   anb,
 }: {
-  abo: any;
+  abo: AboTarif;
   i: number;
   edit: Edit;
   neu: string;
   farbe: (id: string) => string;
   name: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 }) {
-  const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.subs[i]));
+  const bearbeite = (fn: (x: AboTarif) => void) => edit((s) => fn(s.subs[i]));
   return (
     <Klappzeile
       auf={abo.id === neu && "hin"}
@@ -642,14 +648,14 @@ export function AboTarife({
   name,
   anb,
 }: {
-  dazu: (liste: string, e: any) => void;
-  erster: any;
-  stand: any;
+  dazu: Anhaengen;
+  erster: string;
+  stand: Szenario;
   edit: Edit;
   neu: string;
   farbe: (id: string) => string;
   name: (id: string) => string;
-  anb: any;
+  anb: Auswahl;
 }) {
   return (
     <Karte
@@ -677,7 +683,7 @@ export function AboTarife({
         </p>
       }
     >
-      {(stand.subs ?? []).map((abo: any, i: number) => (
+      {(stand.subs ?? []).map((abo, i) => (
         <Abo key={abo.id} abo={abo} i={i} edit={edit} neu={neu} farbe={farbe} name={name} anb={anb} />
       ))}
     </Karte>

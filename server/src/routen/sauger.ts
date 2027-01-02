@@ -3,6 +3,7 @@
 
 // Schnittstellen der Saugroboter: Zustand, Karte, Reinigung, Aufträge, Wochenplan, Statistik.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import * as db from "../db.js";
 import { aendereConfig, hausRaeume, ladeConfig, liesAuswahl, liesZuordnung, naechster } from "../sauger/auftraege.js";
@@ -175,8 +176,8 @@ router.post("/api/sauger/suchen", async (req, res) => {
     const alt = getSources().find((s) => s.id === req.body?.id);
     const l = await listeGeraete({ ...alt, ...req.body } as SourceConfig);
     res.json({ ok: true, geraete: l.map(({ did, name, modell, online }) => ({ did, name, modell, online })) });
-  } catch (e: any) {
-    res.json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.json({ ok: false, error: meldungVon(e) });
   }
 });
 

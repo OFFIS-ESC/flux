@@ -7,6 +7,7 @@
 // Zeit VOR der eigenen Aufzeichnung. Eigene Werte bleiben immer unberührt. Eine Stunde wird
 // gleichmäßig auf ihre vier Viertelstunden verteilt, innerhalb der Stunde stimmt der Verlauf also nicht.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import * as db from "../db.js";
 import { ersterWert, ineinem, loescheTage, loescheWerte, vergissWpTage, type ImportArt } from "../db/importe.js";
 import { log } from "../betrieb/logger.js";
@@ -302,9 +303,7 @@ export function starteHistorie(): { ok: boolean; error?: string } {
 
   void uebernimm(plan)
     .catch((e: any) => {
-      stand.fehler = /timeout/.test(e?.message)
-        ? "Home Assistant hat zu lange nicht geantwortet."
-        : (e?.message ?? String(e));
+      stand.fehler = /timeout/.test(e?.message) ? "Home Assistant hat zu lange nicht geantwortet." : meldungVon(e);
       log.warn("homeassistant", `Übernahme der Vergangenheit abgebrochen: ${stand.fehler}`);
     })
     .finally(() => {

@@ -3,6 +3,7 @@
 
 // Daten aus einer älteren Datenbank übernehmen. Läuft beim Laden, nachdem alle Tabellen da sind.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import fs from "node:fs";
 import path from "node:path";
 import { DATEN } from "../config.js";
@@ -103,8 +104,8 @@ function migrateFromOldDb() {
 
   try {
     db.exec(`ATTACH DATABASE '${oldPath.replace(/'/g, "''")}' AS old`);
-  } catch (e: any) {
-    oldDbImportResult = { imported: false, tables: [], error: `ATTACH fehlgeschlagen: ${e?.message ?? e}` };
+  } catch (e) {
+    oldDbImportResult = { imported: false, tables: [], error: `ATTACH fehlgeschlagen: ${meldungVon(e)}` };
     return;
   }
 
@@ -133,8 +134,8 @@ function migrateFromOldDb() {
     }
 
     oldDbImportResult = { imported: true, tables: übernommen };
-  } catch (e: any) {
-    oldDbImportResult = { imported: false, tables: übernommen, error: e?.message ?? String(e) };
+  } catch (e) {
+    oldDbImportResult = { imported: false, tables: übernommen, error: meldungVon(e) };
   } finally {
     try {
       db.exec("DETACH DATABASE old");
@@ -165,8 +166,8 @@ migrateFromOldDb();
 // wp_data/wp_power-Zeilen existieren und eine WP-Quelle bekannt ist.
 (function migrateWpToDevice() {
   try {
-    const hatWp = (db.prepare("SELECT COUNT(*) AS c FROM wp_data").get() as any)?.c ?? 0;
-    const hatWpPower = (db.prepare("SELECT COUNT(*) AS c FROM wp_power").get() as any)?.c ?? 0;
+    const hatWp = db.prepare("SELECT COUNT(*) AS c FROM wp_data").get()?.c ?? 0;
+    const hatWpPower = db.prepare("SELECT COUNT(*) AS c FROM wp_power").get()?.c ?? 0;
     if (hatWp === 0 && hatWpPower === 0) return;
     const wpSrc = loadSources().find((s) => s.deviceType === "heatpump");
     if (!wpSrc) return; // ohne bekannte Quelle nicht migrieren (später erneut)
@@ -193,14 +194,14 @@ migrateFromOldDb();
       db.exec("DELETE FROM wp_power");
       db.exec("COMMIT");
       addLog(LOG_LEVELS.info, "migration", `Waermepumpen-Daten in device_data/device_power migriert (Quelle ${wpId})`);
-    } catch (e: any) {
+    } catch (e) {
       try {
         db.exec("ROLLBACK");
       } catch {
         /* ignore */
       }
 
-      addLog(LOG_LEVELS.warn, "migration", `WP->device-Migration fehlgeschlagen: ${e?.message ?? e}`);
+      addLog(LOG_LEVELS.warn, "migration", `WP->device-Migration fehlgeschlagen: ${meldungVon(e)}`);
     }
   } catch {
     /* Tabellen evtl. noch nicht da */

@@ -293,7 +293,7 @@ export class Valetudo implements Antrieb {
     }
 
     const text = await antwort.text();
-    let daten: any = null;
+    let daten: unknown = null;
     try {
       daten = text ? JSON.parse(text) : null;
     } catch {

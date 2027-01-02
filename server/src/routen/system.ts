@@ -3,6 +3,7 @@
 
 // Schnittstellen für Zustand, Version, Updates und Protokoll.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import { DEMO, PORT } from "../config.js";
 import * as db from "../db.js";
@@ -118,8 +119,8 @@ router.post("/api/update/installieren", async (_req, res) => {
   try {
     await spieleNeuesteEin(APP_VERSION);
     res.json({ ok: true, ...updateStand(APP_VERSION) });
-  } catch (e: any) {
-    res.status(409).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(409).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -135,12 +136,12 @@ router.post("/api/update/paket", async (req, res) => {
       APP_VERSION,
     );
     res.json({ ok: true, ...updateStand(APP_VERSION) });
-  } catch (e: any) {
+  } catch (e) {
     if (!res.headersSent) {
       res
         .status(409)
         .set("Connection", "close")
-        .json({ ok: false, error: e?.message ?? String(e), ohneSignatur: e instanceof OhneSignatur });
+        .json({ ok: false, error: meldungVon(e), ohneSignatur: e instanceof OhneSignatur });
     }
   }
 });

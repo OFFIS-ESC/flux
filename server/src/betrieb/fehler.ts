@@ -3,6 +3,7 @@
 
 // Unerwartete Programmfehler auffangen, festhalten und zeigen.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import type { Request, Response, NextFunction } from "express";
 import * as db from "../db.js";
 import { stoerung } from "./stoerungen.js";
@@ -67,8 +68,8 @@ export function fangeProgrammfehler(): void {
 }
 
 // Letzte Station für Fehler in Routen: ins Protokoll schreiben und verständlich antworten.
-export function schnittstellenFehler(e: any, req: Request, res: Response, _next: NextFunction): void {
+export function schnittstellenFehler(e: unknown, req: Request, res: Response, _next: NextFunction): void {
   db.addLog(db.LOG_LEVELS.error, "server", `${req.method} ${req.path}: ${kurz(e)}`);
   if (res.headersSent) return void res.destroy();
-  res.status(500).json({ ok: false, error: `FLUX konnte die Anfrage nicht ausführen: ${e?.message ?? e}` });
+  res.status(500).json({ ok: false, error: `FLUX konnte die Anfrage nicht ausführen: ${meldungVon(e)}` });
 }

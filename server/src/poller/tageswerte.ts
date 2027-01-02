@@ -3,6 +3,7 @@
 
 // Messwerte zu Leistungen und Tageswerten zusammenrechnen, Tageswechsel.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import type { SourceConfig } from "../quellen/sources.js";
 import { beschreibungZu } from "../geraete/bausteine/beschreibungen.js";
 import { computeTagesKosten } from "../strom/costs.js";
@@ -1344,8 +1345,8 @@ export function newDay(resetAnchors = true): void {
   if (initDone && dayReset) {
     try {
       for (const id of db.wpIds()) persistWpKpiForDay(dayReset, id);
-    } catch (e: any) {
-      log.warn("wpkpi", `Aggregation für ${dayReset} fehlgeschlagen: ${e?.message ?? e}`);
+    } catch (e) {
+      log.warn("wpkpi", `Aggregation für ${dayReset} fehlgeschlagen: ${meldungVon(e)}`);
     }
   }
 

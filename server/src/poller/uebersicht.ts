@@ -105,7 +105,7 @@ export function getState(): FullState {
         if (src.switchable) {
           return { switchable: true, switchState: switchStateCache[src.id] ?? null, switchVia: src.id };
         }
-        const linkId = (src as any).powerSourceId as string | undefined;
+        const linkId = src.powerSourceId as string | undefined;
         if (linkId) {
           const linked = sources.find((x) => x.id === linkId);
           if (linked?.switchable) {
@@ -138,7 +138,7 @@ export function getState(): FullState {
               // und etwaige doppelte/rohe Leistungszeilen der Unterquelle entfernen.
               const geraeteRolle = istBaustein(src.role);
 
-              if (geraeteRolle && (src as any).powerSourceId) {
+              if (geraeteRolle && src.powerSourceId) {
                 // vorhandene Leistungszeilen (Einheit W) herausfiltern, dann eine
                 // einheitliche hinzufügen.
                 alle = alle.filter((v) => v.unit !== "W");

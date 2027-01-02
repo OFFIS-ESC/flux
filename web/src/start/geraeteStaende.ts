@@ -2,6 +2,17 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Holt den Stand aller Geräte, Regeln und Schalter für die Kacheln der Gesamtansicht.
+import type {
+  DruckerStand,
+  HomematicWert,
+  HueGeraet,
+  Klimaanlage,
+  Lueftung,
+  Luftsensor,
+  Tankstelle,
+  Wallbox,
+  WpLive,
+} from "../../../server/src/gemeinsam/geraete/zustand";
 import { useEffect, useState, useCallback } from "react";
 import { allgemeine, type GeraeteStand } from "../haus/geraeteStand";
 import type { FahrzeugKurz } from "../mobilitaet/ladestand";
@@ -15,21 +26,21 @@ export function useGeraeteStaende() {
   const [rules, setRules] = useState<Map<string, RunningRule>>(new Map());
   const [switchables, setSwitchables] = useState<SwitchableSrc[]>([]);
   const [switchStates, setSwitchStates] = useState<Map<string, boolean | null>>(new Map());
-  const [hueDevs, setHueDevs] = useState<any[]>([]);
-  const [ccuDevs, setCcuDevs] = useState<any[]>([]);
+  const [hueDevs, setHueDevs] = useState<HueGeraet[]>([]);
+  const [ccuDevs, setCcuDevs] = useState<HomematicWert[]>([]);
   const [alarmQuellen, setAlarmQuellen] = useState<Array<{ id: string; modus: string }>>([]);
-  const [klimaDevs, setKlimaDevs] = useState<any[]>([]);
+  const [klimaDevs, setKlimaDevs] = useState<Klimaanlage[]>([]);
   const [geraete, setGeraete] = useState<GeraeteStand[]>([]);
-  const [valloxDevs, setValloxDevs] = useState<any[]>([]);
-  const [prusaDevs, setPrusaDevs] = useState<any[]>([]);
-  const [airDevs, setAirDevs] = useState<any[]>([]);
-  const [evccDevs, setEvccDevs] = useState<any[]>([]);
+  const [valloxDevs, setValloxDevs] = useState<Lueftung[]>([]);
+  const [prusaDevs, setPrusaDevs] = useState<DruckerStand[]>([]);
+  const [airDevs, setAirDevs] = useState<Luftsensor[]>([]);
+  const [evccDevs, setEvccDevs] = useState<Wallbox[]>([]);
   const [fahrzeuge, setFahrzeuge] = useState<FahrzeugKurz[]>([]);
-  const [fuelDevs, setFuelDevs] = useState<any[]>([]);
+  const [fuelDevs, setFuelDevs] = useState<Tankstelle[]>([]);
   const [sauger, setSauger] = useState<SaugerStand | null>(null);
   const [brennstoff, setBrennstoff] = useState<BrennstoffLive[]>([]);
   const [urlaub, setUrlaub] = useState<Urlaub | null>(null);
-  const [wpLive, setWpLive] = useState<any | null>(null);
+  const [wpLive, setWpLive] = useState<WpLive | null>(null);
 
   // Regel-Status + schaltbare Quellen + deren Zustände laden.
   const loadData = useCallback(() => {

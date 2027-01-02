@@ -7,16 +7,22 @@
 import { useState } from "react";
 import { Karte, Klappzeile } from "../ui/Bausteine";
 import { DatumFeld, Formular, TextFeld, ZahlFeld } from "../ui/Formular";
-import { type Edit, zahl, mehr, Weg, Ladebedarfe } from "./LadeplanerBedarfe";
+import type {
+  Anbieter as Anbieterangaben,
+  ErledigteLadung,
+  Ladebedarf,
+  Szenario,
+} from "../../../server/src/gemeinsam/ladeplaner/szenario";
+import { type Anhaengen, type Edit, zahl, mehr, Weg, Ladebedarfe } from "./LadeplanerBedarfe";
 import { spanne, Teil, GuthabenUndGutscheine, Aktionen, AboTarife } from "./LadeplanerVertraege";
 import { cent, sortDem, uid } from "./ladeplanerDaten";
 
 interface Props {
-  stand: any;
+  stand: Szenario;
   edit: Edit;
   farbe: (id: string) => string;
   name: (id: string) => string;
-  geplant: (d: any) => any[];
+  geplant: (d: Ladebedarf) => ErledigteLadung[];
   undo?: () => void;
 }
 
@@ -29,25 +35,23 @@ function Anbieter({
   neu,
   farbe,
 }: {
-  anbieter: any;
+  anbieter: Anbieterangaben;
   i: number;
   edit: Edit;
-  stand: any;
+  stand: Szenario;
   neu: string;
   farbe: (id: string) => string;
 }) {
-  const bearbeite = (fn: (x: any) => void) => edit((s) => fn(s.providers[i]));
-  const bef = (anbieter.specials ?? []).filter((x: any) => x.price !== "" && x.price != null);
-  const haengt = [...stand.credits, ...stand.actions, ...stand.subs].filter(
-    (x: any) => x.provider === anbieter.id,
-  ).length;
+  const bearbeite = (fn: (x: Anbieterangaben) => void) => edit((s) => fn(s.providers[i]));
+  const bef = (anbieter.specials ?? []).filter((x) => x.price !== "" && x.price != null);
+  const haengt = [...stand.credits, ...stand.actions, ...stand.subs].filter((x) => x.provider === anbieter.id).length;
   return (
     <Klappzeile
       auf={anbieter.id === neu && "hin"}
       punkt={farbe(anbieter.id)}
       name={anbieter.name}
       wert={anbieter.price === "" ? "–" : cent(+anbieter.price)}
-      neben={bef.map((x: any) => `${cent(+x.price)} ${spanne(x.from, x.to)}`).join(", ") || undefined}
+      neben={bef.map((x) => `${cent(+x.price)} ${spanne(x.from, x.to)}`).join(", ") || undefined}
     >
       <Formular>
         <TextFeld
@@ -71,13 +75,13 @@ function Anbieter({
           }
         />
       </Formular>
-      {(anbieter.specials ?? []).map((sonderpreis: any, nummer: number) => (
+      {(anbieter.specials ?? []).map((sonderpreis, nummer) => (
         <Teil
           key={nummer}
           text="Befristeten Preis entfernen"
           onWeg={() =>
             bearbeite((y) => {
-              y.specials.splice(nummer, 1);
+              y.specials?.splice(nummer, 1);
             })
           }
         >
@@ -88,7 +92,7 @@ function Anbieter({
             wert={sonderpreis.price}
             onChange={(v) =>
               bearbeite((y) => {
-                y.specials[nummer].price = zahl(v);
+                y.specials![nummer].price = zahl(v);
               })
             }
           />
@@ -98,7 +102,7 @@ function Anbieter({
             hinweis="leer: sofort"
             onChange={(v) =>
               bearbeite((y) => {
-                y.specials[nummer].from = v;
+                y.specials![nummer].from = v;
               })
             }
           />
@@ -107,7 +111,7 @@ function Anbieter({
             wert={sonderpreis.to}
             onChange={(v) =>
               bearbeite((y) => {
-                y.specials[nummer].to = v;
+                y.specials![nummer].to = v;
               })
             }
           />
@@ -125,9 +129,10 @@ function Anbieter({
         onClick={() =>
           edit((s) => {
             const [g] = s.providers.splice(i, 1);
-            for (const l of ["credits", "actions", "subs"]) {
-              s[l] = (s[l] ?? []).filter((x: any) => x.provider !== g.id);
-            }
+            const behalten = (x: { provider: string }) => x.provider !== g.id;
+            s.credits = (s.credits ?? []).filter(behalten);
+            s.actions = (s.actions ?? []).filter(behalten);
+            s.subs = (s.subs ?? []).filter(behalten);
           })
         }
       />
@@ -143,8 +148,8 @@ function AnbieterUndTarife({
   neu,
   farbe,
 }: {
-  dazu: (liste: string, e: any) => void;
-  stand: any;
+  dazu: Anhaengen;
+  stand: Szenario;
   edit: Edit;
   neu: string;
   farbe: (id: string) => string;
@@ -156,7 +161,7 @@ function AnbieterUndTarife({
         dazu("providers", { id: uid("p"), name: "Neuer Anbieter", price: 0.59, specials: [] }),
       )}
     >
-      {stand.providers.map((anbieter: any, i: number) => (
+      {stand.providers.map((anbieter, i) => (
         <Anbieter key={anbieter.id} anbieter={anbieter} i={i} edit={edit} stand={stand} neu={neu} farbe={farbe} />
       ))}
     </Karte>
@@ -164,7 +169,7 @@ function AnbieterUndTarife({
 }
 
 // Karte „Annahmen“: Verbrauch, Aufwand je Stopp und Stoppgröße.
-function Annahmen({ stand, edit }: { stand: any; edit: Edit }) {
+function Annahmen({ stand, edit }: { stand: Szenario; edit: Edit }) {
   return (
     <Karte
       titel="Annahmen"
@@ -241,11 +246,11 @@ function Annahmen({ stand, edit }: { stand: any; edit: Edit }) {
 
 export function LadeplanerAngaben({ stand, edit, farbe, name, geplant, undo }: Props) {
   const [neu, setNeu] = useState("");
-  const anb = stand.providers.map((p: any) => [p.id, p.name] as [string, string]);
-  const dazu = (liste: string, e: any) => {
-    setNeu(e.id);
+  const anb = stand.providers.map((p): [string, string] => [p.id, p.name]);
+  const dazu: Anhaengen = (liste, eintrag) => {
+    setNeu(eintrag.id);
     edit((s) => {
-      (s[liste] ||= []).push(e);
+      ((s[liste] ||= []) as Array<typeof eintrag>).push(eintrag);
       if (liste === "demands") sortDem(s);
     });
   };

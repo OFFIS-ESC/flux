@@ -25,7 +25,7 @@ export const tokenGesetzt = (): string => db.getSettingRaw("externerTriggerToken
 export async function loeseAus(name: string, start: boolean, weg: string): Promise<Ergebnis> {
   if (!name.trim()) return { ok: false, fehler: "name", text: "Regel-Name fehlt (Parameter name)" };
   // Regel per Name finden (Groß-/Kleinschreibung egal, erste Übereinstimmung).
-  const regel = db.loadRules().find((r: any) => (r.name ?? "").trim().toLowerCase() === name.trim().toLowerCase());
+  const regel = db.loadRules().find((r) => (r.name ?? "").trim().toLowerCase() === name.trim().toLowerCase());
   if (!regel) return { ok: false, fehler: "regel", text: `Keine Regel mit Name "${name}"` };
   const ok = await manualTrigger(regel.id, start);
   db.addLog(

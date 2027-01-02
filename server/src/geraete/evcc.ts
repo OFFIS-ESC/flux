@@ -5,40 +5,14 @@
 // Liest den Live-Zustand (/api/state) und steuert Lademodus und Ladelimit.
 // Die Ladehistorie (/api/sessions) wird in Schritt 2 ergänzt.
 
+import type { EvccState } from "../gemeinsam/geraete/zustand.js";
 import http from "node:http";
+
+export type { EvccState };
 
 export interface EvccConfig {
   host: string;
   loadpoint?: number;
-}
-
-export interface EvccState {
-  ok: boolean;
-  error?: string;
-  // Loadpoint-Status
-  title?: string; // Ladepunkt-Name
-  mode?: string; // neu: "off" | "smart" | "now"; alt: "off"/"pv"/"minpv"/"now"
-  alwaysCharge?: string; // neue API: "off" | "on" | "once" ("Dauerhaft laden")
-  neueModusApi?: boolean; // true, wenn evcc das neue Modus-Schema nutzt (alwaysCharge vorhanden)
-  connected?: boolean; // Fahrzeug verbunden?
-  charging?: boolean; // lädt gerade?
-  chargePower?: number; // aktuelle Ladeleistung (W)
-  chargedEnergy?: number; // in dieser Sitzung geladen (Wh)
-  sessionEnergy?: number; // Sitzungsenergie (Wh)
-  vehicleSoc?: number; // Fahrzeug-Ladestand (%)
-  vehicleRange?: number; // Reichweite (km)
-  vehicleTitle?: string; // Fahrzeugname
-  limitSoc?: number; // Ladelimit (%)
-  phasesActive?: number; // aktive Phasen
-  phasesConfigured?: number; // konfigurierte Phasen (0=auto, 1, 3)
-  phasesEnabled?: number; // tatsächlich aktivierte Phasen
-  phasen1p3p?: boolean; // Wallbox kann zwischen 1- und 3-phasig umschalten
-  minCurrent?: number; // A
-  maxCurrent?: number; // A
-  chargeDuration?: number; // Ladedauer (s)
-  chargeRemainingDuration?: number; // Restdauer (s)
-  nurLesen?: boolean; // Wallbox aus Home Assistant: Werte ja, Steuerung nein
-  statusBekannt?: boolean; // false: ob ein Auto angesteckt ist, meldet die Wallbox nicht
 }
 
 function httpGetJson(url: string, timeoutMs = 8000): Promise<any> {
@@ -103,7 +77,7 @@ function baseUrl(cfg: EvccConfig): string {
   return h;
 }
 
-function num(v: any): number | undefined {
+function num(v: unknown): number | undefined {
   if (v == null) return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;
@@ -118,7 +92,7 @@ export async function readEvccState(cfg: EvccConfig): Promise<EvccState> {
     const ladepunkt = Array.isArray(lps) ? lps[lpIdx] : undefined;
     if (!ladepunkt) return { ok: false, error: "Ladepunkt nicht gefunden" };
     // chargeDuration/chargeRemainingDuration sind in Nanosekunden.
-    const nsToS = (v: any) => {
+    const nsToS = (v: unknown) => {
       const n = num(v);
       return n != null ? Math.round(n / 1e9) : undefined;
     };

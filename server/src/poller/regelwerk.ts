@@ -3,6 +3,7 @@
 
 // Automatisierungsregeln mit aktuellen Werten versorgen, Drosselungen erkennen.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { computeTagesKosten, einspeiseVerguetungVS } from "../strom/costs.js";
 import * as db from "../db.js";
 import { behoben, stoerung } from "../betrieb/stoerungen.js";
@@ -191,13 +192,13 @@ export async function evaluateAutomationRules(batterySoC: number | null): Promis
     // Persistierung – das Deaktivieren automatisch abgelaufener Regeln – erfolgt
     // gezielt und merge-sicher über setPersistDisabled (lädt frisch, ändert nur
     // die betroffene Regel).
-  } catch (e: any) {
+  } catch (e) {
     stoerung("regeln", {
       stufe: "fehler",
       titel: "Die Automatisierungsregeln werden nicht ausgewertet",
       folge: "Solange das so ist, schaltet keine Regel zuverlässig.",
       tun: "Prüfe die zuletzt geänderte Regel und schalte sie testweise ab.",
-      detail: e?.message ?? String(e),
+      detail: meldungVon(e),
       seite: "automatisierung",
     });
   }

@@ -18,46 +18,16 @@
 //   /addons/xmlapi/statelist.cgi   – alle Geräte/Kanäle/Zustände (ein Abruf)
 //   /addons/xmlapi/statechange.cgi?ise_id=<id>&new_value=<v> – Wert setzen
 
+import type { HubSubDevice, HubKind } from "../gemeinsam/geraete/zustand.js";
 import { istSystem, type SystemArt } from "../gemeinsam/systeme/ausdruck.js";
 import { schalteHaus } from "../homeassistant/hausgeraete.js";
 import type { SourceConfig } from "../quellen/sources.js";
 import http from "node:http";
 
-// Ein aus dem Hub abgeleitetes Untergerät (ein Datenpunkt eines Kanals). Bewusst
-// generisch (nicht CCU-spezifisch) für spätere Hub-Typen.
-export interface HubSubDevice {
-  id: string; // stabile ID (CCU: ise_id des Datenpunkts; HCU: dev:ch:dp)
-  channelId: string; // ID des Kanals
-  name: string; // Anzeigename (Gerät/Kanal)
-  room?: string; // Raum, falls zuordenbar
-  kind: HubKind; // abgeleitete Art (switch/sensor/climate/shutter/...)
-  datapoint: string; // Name des Datenpunkts (z. B. STATE, LEVEL, shutterLevel)
-  wert: number | boolean | string | null; // aktueller Wert
-  einheit?: string; // Einheit, falls vorhanden
-  schaltbar?: boolean; // kann dieser Datenpunkt gesetzt werden?
-  // Für Funktionsgruppen (HCU): kennzeichnet, dass dies eine Gruppe ist, die als
-  // Einheit angesteuert wird (nicht ein Einzelgerät).
-  istGruppe?: boolean;
-  gruppenId?: string; // groupId für Gruppen-Schaltbefehle
-  geraetId?: string; // Gerät, zu dem der Wert gehört, wenn der Name dafür nicht eindeutig ist (Home Assistant)
-}
-
-export type HubKind =
-  | "switch"
-  | "dimmer"
-  | "shutter"
-  | "contact"
-  | "motion"
-  | "temperature"
-  | "humidity"
-  | "climate"
-  | "valve"
-  | "button"
-  | "lock"
-  | "sonstiges"; // valve: Öffnung eines Heizkörperventils
+export type { HubSubDevice, HubKind };
 
 export interface HubSnapshot {
-  rawState?: any; // roher getCurrentState (nur HCU, für Diagnose)
+  rawState?: unknown; // roher getCurrentState (nur HCU, für Diagnose)
   ok: boolean;
   error?: string;
   hubName?: string;
@@ -483,7 +453,7 @@ function leseHcuKanaele(
   raumFuerKanal: (chGroups: string[] | undefined) => string | undefined,
   subDevices: HubSubDevice[],
   devId: string,
-  devName: any,
+  devName: unknown,
 ) {
   const channels = dev?.functionalChannels ?? {};
   for (const chIdx of Object.keys(channels)) {
@@ -798,7 +768,7 @@ async function schalteHcuDatenpunkt(
         return { ok: false, error: `Ungültiger Lock-Status: ${ziel}` };
       }
       const pin = cfg.doorLockPin && String(cfg.doorLockPin).trim() ? String(cfg.doorLockPin).trim() : "";
-      const body: any = { deviceId, channelIndex, targetLockState: ziel, authorizationPin: pin };
+      const body = { deviceId, channelIndex, targetLockState: ziel, authorizationPin: pin };
       await hcuRequest(cfg, "/hmip/device/control/setLockState", body);
     } else {
       // Schaltkanal

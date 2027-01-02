@@ -31,7 +31,15 @@ const ERFUELLT = "#3d9142",
 
 const WOCHE = [1, 2, 3, 4, 5, 6, 0].map((v) => ({ v, l: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][v] }));
 
-function Eingabe({ feldart, set, daten }: { feldart: Feldart; set: (p: Record<string, any>) => void; daten: Daten }) {
+function Eingabe({
+  feldart,
+  set,
+  daten,
+}: {
+  feldart: Feldart;
+  set: (p: Record<string, unknown>) => void;
+  daten: Daten;
+}) {
   const text = useRef<HTMLTextAreaElement>(null);
   if (feldart.art === "zahl") {
     return (

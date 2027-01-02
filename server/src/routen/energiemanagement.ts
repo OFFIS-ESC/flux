@@ -3,6 +3,7 @@
 
 // Schnittstellen für Vorgaben des Netzbetreibers (§ 14a, § 9), Anomalien und externe Energiemanager.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { Router } from "express";
 import {
   bewerteAnomalie,
@@ -138,8 +139,8 @@ router.post("/api/eebus/ingest", (req, res) => {
     }
 
     res.json({ ok: true });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });
 
@@ -172,8 +173,8 @@ router.post("/api/eebus/sidecar/config", async (req, res) => {
 
     const daten = await antwort.json();
     res.json({ ok: true, sidecar: daten });
-  } catch (e: any) {
-    res.status(502).json({ ok: false, error: `Sidecar nicht erreichbar: ${e?.message ?? e}` });
+  } catch (e) {
+    res.status(502).json({ ok: false, error: `Sidecar nicht erreichbar: ${meldungVon(e)}` });
   }
 });
 
@@ -289,10 +290,10 @@ router.post("/api/anomalie/config", (req, res) => {
         enabled: typeof patch.enabled === "boolean" ? patch.enabled : detektor.enabled,
         params: { ...detektor.params, ...(patch.params && typeof patch.params === "object" ? patch.params : {}) },
         ignoriert: Array.isArray(patch.ignoriert)
-          ? patch.ignoriert.filter((s: any) => typeof s === "string")
+          ? patch.ignoriert.filter((s: unknown) => typeof s === "string")
           : detektor.ignoriert,
         erzwungen: Array.isArray(patch.erzwungen)
-          ? patch.erzwungen.filter((s: any) => typeof s === "string")
+          ? patch.erzwungen.filter((s: unknown) => typeof s === "string")
           : detektor.erzwungen,
         urlaubStart:
           patch.urlaubStart !== undefined
@@ -307,12 +308,12 @@ router.post("/api/anomalie/config", (req, res) => {
               : null
             : detektor.urlaubEnde,
         ueberwachteVerbraucher: Array.isArray(patch.ueberwachteVerbraucher)
-          ? patch.ueberwachteVerbraucher.filter((s: any) => typeof s === "string")
+          ? patch.ueberwachteVerbraucher.filter((s: unknown) => typeof s === "string")
           : detektor.ueberwachteVerbraucher,
         ueberwacheWasser:
           typeof patch.ueberwacheWasser === "boolean" ? patch.ueberwacheWasser : detektor.ueberwacheWasser,
         ueberwachteHue: Array.isArray(patch.ueberwachteHue)
-          ? patch.ueberwachteHue.filter((s: any) => typeof s === "string")
+          ? patch.ueberwachteHue.filter((s: unknown) => typeof s === "string")
           : detektor.ueberwachteHue,
       };
     });
@@ -411,7 +412,7 @@ router.post("/api/exthems/beschreibung", (req, res) => {
   }
   try {
     res.json({ ok: true, text: beschreibungFuerSenke(sink) });
-  } catch (e: any) {
-    res.status(500).json({ ok: false, error: e?.message ?? String(e) });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: meldungVon(e) });
   }
 });

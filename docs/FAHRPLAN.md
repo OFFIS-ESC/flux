@@ -18,7 +18,8 @@ Entwurf. Hier steht, woran als Nächstes gearbeitet wird und wo Hilfe willkommen
 - [x] Klimaanlage und Saugroboter als Baustein
 - [x] Die acht größten Funktionen aufteilen
 - [ ] Die übrigen Funktionen über 400 Zeilen aufteilen
-- [ ] Genauere Typen für Messwerte und Ladeplaner
+- [x] Genauere Typen für Messwerte und Ladeplaner
+- [ ] Übrige `any` durch genaue Typen ersetzen, ein Test zählt sie
 - [x] Automatische Tests der Oberfläche im Browser
 
 ## Später

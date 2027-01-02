@@ -5,6 +5,7 @@
 // Home Assistant hat das Format mehrfach geändert, gelesen werden alle drei: getrennte Listen für
 // Bezug und Einspeisung, ein Eintrag je Netzanschluss, und seit Ende 2026 resource und type.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import * as db from "../db.js";
 import type { SourceConfig } from "../quellen/sources.js";
 import { erkenne, felderFuer, ROLLE, STROM } from "./geraetearten.js";
@@ -473,7 +474,7 @@ export interface Vorschau {
 // Was ließe sich aus dem Energie-Dashboard übernehmen?
 export async function vorschau(): Promise<Vorschau> {
   if (!eingangBereit()) return { ok: true, verbunden: false, eingerichtet: false, posten: [] };
-  let prefs: any;
+  let prefs: unknown;
   try {
     prefs = await frageHa({ type: "energy/get_prefs" });
   } catch (fehler: any) {
@@ -484,11 +485,11 @@ export async function vorschau(): Promise<Vorschau> {
           verbunden: true,
           eingerichtet: false,
           posten: [],
-          error: `Home Assistant gibt das Energie-Dashboard nicht heraus: ${fehler?.message ?? fehler}`,
+          error: `Home Assistant gibt das Energie-Dashboard nicht heraus: ${meldungVon(fehler)}`,
         };
   }
 
-  const namen: any[] = await frageHa({ type: "recorder/list_statistic_ids" }, 30_000).catch(() => []);
+  const namen: unknown[] = await frageHa({ type: "recorder/list_statistic_ids" }, 30_000).catch(() => []);
   const alle = await haEntitaeten();
   const quellen = db.loadSources();
   const posten = uebersetze(

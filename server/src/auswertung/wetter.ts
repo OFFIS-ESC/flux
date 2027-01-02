@@ -64,7 +64,7 @@ function httpsGetJson(url: string, timeoutMs = 10000): Promise<any> {
   });
 }
 
-function num(v: any): number | undefined {
+function num(v: unknown): number | undefined {
   if (v == null) return undefined;
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;

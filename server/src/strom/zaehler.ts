@@ -232,7 +232,7 @@ const schonVerrechnet = (quelle: string, w: Werk, roh: number) => {
 
 // Einträge bis v822: `stelle` war die Quelle. Die mit den meisten Einträgen je Art wird zum Zähler am Hausanschluss,
 // andere bleiben eigene Zähler.
-function ausAlt(daten: { liste?: any; stellen?: any; erledigt?: any }): Bestand {
+function ausAlt(daten: { liste?: unknown; stellen?: unknown; erledigt?: unknown }): Bestand {
   const geraete: Zaehlgeraet[] = Array.isArray(daten.liste) ? daten.liste : [];
   const hand: Stelle[] = (Array.isArray(daten.stellen) ? daten.stellen : []).map((s: any) => ({
     id: s.id,

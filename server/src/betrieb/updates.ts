@@ -4,6 +4,7 @@
 // Prüft einmal am Tag, ob auf GitHub eine neuere Version veröffentlicht wurde.
 // FLUX zeigt das an. Eingespielt wird erst auf Knopfdruck (siehe einspielen.ts).
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { ALS_APP } from "../config.js";
 import * as db from "../db.js";
 import {
@@ -208,8 +209,8 @@ export function starteUpdateSuche(aktuell: string): void {
 
   try {
     raeumeSicherungen();
-  } catch (e: any) {
-    db.addLog(db.LOG_LEVELS.warn, "update", `Alte Sicherungen nicht entfernt: ${e?.message ?? e}`);
+  } catch (e) {
+    db.addLog(db.LOG_LEVELS.warn, "update", `Alte Sicherungen nicht entfernt: ${meldungVon(e)}`);
   }
 
   meldeErgebnis();

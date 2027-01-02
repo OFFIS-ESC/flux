@@ -14,36 +14,13 @@
 // lokale Verbindung wird die Zertifikatsprüfung bewusst übersprungen
 // (rejectUnauthorized: false) – das ist bei lokalen Hue-Integrationen üblich.
 
+import type { HueSubDevice, HueKind } from "../gemeinsam/geraete/zustand.js";
 import { istSystem } from "../gemeinsam/systeme/ausdruck.js";
 import { schalteLicht } from "../homeassistant/hausgeraete.js";
 import type { SourceConfig } from "../quellen/sources.js";
 import https from "node:https";
 
-// Ein aus der Bridge abgeleitetes Untergerät (ein Dienst eines Hue-Geräts).
-export interface HueSubDevice {
-  serviceId: string; // rid des Dienstes (light/motion/…), stabil
-  deviceId: string; // rid des physischen Geräts (owner)
-  name: string; // Anzeigename (aus der Hue-App)
-  kind: HueKind; // Art des Untergeräts
-  room?: string; // Raumname, falls zuordenbar
-  // Zustandswerte je nach Art (nur die belegten sind gesetzt):
-  on?: boolean; // light: an/aus
-  brightness?: number; // light: 0..100
-  hatDimmen?: boolean; // light: unterstützt Helligkeit?
-  hatFarbe?: boolean; // light: unterstützt Farbe (xy)?
-  colorX?: number; // light: aktuelle Farbe X (CIE xy)
-  colorY?: number; // light: aktuelle Farbe Y (CIE xy)
-  motion?: boolean | null; // motion: Bewegung erkannt (null = ungültig/kein Wert)
-  temperature?: number; // temperature: °C
-  lightLevel?: number; // light_level: Rohwert (lux-ähnlich, Hue-Skala)
-  batteryLevel?: number; // device_power: 0..100
-  reachable?: boolean; // aus zigbee_connectivity (status "connected")
-  unreachable?: boolean; // seit Karenzzeit unerreichbar -> als "aus" gewertet
-  enabled?: boolean; // Sensor aktiviert?
-}
-
-export type HueKind =
-  "light" | "motion" | "temperature" | "light_level" | "device_power" | "button" | "contact" | "other";
+export type { HueSubDevice, HueKind };
 
 export interface HueBridgeSnapshot {
   ok: boolean;
@@ -110,7 +87,7 @@ function hueGet(host: string, appKey: string, pfad: string, timeoutMs = 8000): P
 }
 
 // Rohe HTTPS-PUT-Anfrage an die Bridge (self-signed Cert akzeptiert).
-function huePut(host: string, appKey: string, pfad: string, body: unknown, timeoutMs = 8000): Promise<any> {
+function huePut(host: string, appKey: string, pfad: string, body: unknown, timeoutMs = 8000): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const payload = JSON.stringify(body);
     const req = https.request(
@@ -191,7 +168,7 @@ export async function schalteHueLicht(
 // Leuchten und Sensoren einer Hue Bridge lesen.
 export async function pollHueBridge(host: string, appKey: string): Promise<HueBridgeSnapshot> {
   if (!host || !appKey) return { ok: false, error: "Host oder App-Key fehlt", geraeteAnzahl: 0, subDevices: [] };
-  let data: any;
+  let data: unknown;
   try {
     const resp = await hueGet(host, appKey, "/clip/v2/resource");
     data = resp?.data;
@@ -203,12 +180,12 @@ export async function pollHueBridge(host: string, appKey: string): Promise<HueBr
   }
 
   // Indizes aufbauen.
-  const byId = new Map<string, any>();
+  const byId = new Map<string, unknown>();
   for (const o of data) if (o?.id) byId.set(o.id, o);
 
   // Gerät -> Name; Dienst -> Gerät (owner). Raumzuordnung über room-Objekte.
   const deviceName = new Map<string, string>();
-  const geraete: any[] = [];
+  const geraete: unknown[] = [];
   for (const o of data) {
     if (o.type === "device") {
       deviceName.set(o.id, o.metadata?.name ?? "Hue-Gerät");

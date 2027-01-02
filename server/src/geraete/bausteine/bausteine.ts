@@ -2,6 +2,7 @@
 // Copyright (c) 2026 OFFIS e.V. (http://www.offis.de). Teilweise KI-generiert (siehe NOTICE.md). Ohne Gewaehrleistung.
 
 // Lesen und Schalten aller Geräte, die als Baustein gebaut sind. Merkt sich den letzten Stand je Quelle.
+import { meldungVon } from "../../gemeinsam/fehlermeldung.js";
 import type { SourceConfig } from "../../quellen/sources.js";
 import type { Anbindung, Geraet } from "./anbindung.js";
 import { ANBINDUNGEN } from "./anbindungen.js";
@@ -64,8 +65,8 @@ export async function leseBaustein(quelle: SourceConfig): Promise<Anzeigezeile[]
     const werte = await anbindung.lies(geraetZu(quelle, beschreibung));
     staende.set(quelle.id, { ok: true, werte });
     return zeilen(beschreibung, werte);
-  } catch (e: any) {
-    staende.set(quelle.id, { ok: false, fehler: e?.message ?? String(e), werte: {} });
+  } catch (e) {
+    staende.set(quelle.id, { ok: false, fehler: meldungVon(e), werte: {} });
     throw e;
   }
 }

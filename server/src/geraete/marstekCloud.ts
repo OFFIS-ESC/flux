@@ -19,6 +19,7 @@
 // von echten Geräten unterscheidbarer Adressbereich) und am Gerätetyp
 // (HME-4 = CT002, HME-3 = CT003).
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { createHash } from "node:crypto";
 
 const MANAGED_MAC_PREFIX = "02b250";
@@ -96,11 +97,11 @@ async function httpGetJson(
     const resp = await fetch(fullUrl, { method: "GET", headers: headers ?? {}, signal: AbortSignal.timeout(20000) });
     status = resp.status;
     body = await resp.text();
-  } catch (e: any) {
-    throw new Error(`Netzwerkfehler beim Aufruf der Marstek-Cloud: ${e?.message ?? e}`);
+  } catch (e) {
+    throw new Error(`Netzwerkfehler beim Aufruf der Marstek-Cloud: ${meldungVon(e)}`);
   }
 
-  let payload: any;
+  let payload: unknown;
   try {
     payload = JSON.parse(body);
   } catch {

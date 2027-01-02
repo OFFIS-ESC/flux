@@ -10,6 +10,7 @@
 // Verbindung und sendet. Der eingebaute Broker von FLUX eignet sich nicht, weil Home
 // Assistant MQTT 5 verlangt.
 
+import { meldungVon } from "../gemeinsam/fehlermeldung.js";
 import { randomBytes } from "node:crypto";
 import mqtt, { type MqttClient } from "mqtt";
 import { ALS_APP, DEMO } from "../config.js";
@@ -466,8 +467,8 @@ export async function starteHomeAssistant(): Promise<void> {
   takt = setInterval(() => {
     try {
       haSende();
-    } catch (e: any) {
-      fehler = e?.message ?? String(e);
+    } catch (e) {
+      fehler = meldungVon(e);
       db.addLog(db.LOG_LEVELS.error, "homeassistant", fehler!);
       melde();
     }
