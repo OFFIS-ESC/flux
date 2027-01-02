@@ -20,7 +20,7 @@ interface KachelZeichnerAngaben {
   umfeld: KachelUmfeld;
   tiles: OverviewTile[];
   folders: TileFolder[];
-  dragTileRef: React.MutableRefObject<string | null>;
+  dragTileRef: React.RefObject<string | null>;
   ordnerVerschieben: (fid: string, zielId: string | null) => void;
   kachelInOrdner: (tileId: string, fid: string) => void;
   setOpenFolder: React.Dispatch<React.SetStateAction<string | null>>;

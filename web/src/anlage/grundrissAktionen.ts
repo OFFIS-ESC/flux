@@ -81,7 +81,7 @@ interface SetzeSichtAngaben {
   gesamtrahmen: { x: number; y: number; b: number; h: number } | null;
   zoom: number;
   mitte: Punkt | null;
-  sicht: React.MutableRefObject<{ x: number; y: number; b: number; h: number }>;
+  sicht: React.RefObject<{ x: number; y: number; b: number; h: number }>;
 }
 
 // Ausschnitt des Plans: alles Gezeichnete, bei Vergrößerung ein Teil davon.
@@ -228,7 +228,7 @@ export function bauplanAktionen({
 interface RaumZiehenAngaben {
   wahl: string | null;
   setWahl: React.Dispatch<React.SetStateAction<string | null>>;
-  svg: React.RefObject<SVGSVGElement>;
+  svg: React.RefObject<SVGSVGElement | null>;
   setZug: React.Dispatch<React.SetStateAction<Zug | null>>;
   ort: (e: Zeiger) => Punkt;
   zug: Zug | null;
@@ -350,7 +350,7 @@ interface ZeigerBedienungAngaben {
   modus: Modus | null;
   zoom: number;
   setWahl: React.Dispatch<React.SetStateAction<string | null>>;
-  svg: React.RefObject<SVGSVGElement>;
+  svg: React.RefObject<SVGSVGElement | null>;
   schriftgroesse: number;
   setModus: React.Dispatch<React.SetStateAction<Modus | null>>;
   setZieh: React.Dispatch<React.SetStateAction<Zieh | null>>;

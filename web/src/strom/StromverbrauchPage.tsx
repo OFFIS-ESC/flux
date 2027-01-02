@@ -406,7 +406,8 @@ function Monatsueberblick({
         <Werteliste
           zeilen={[
             ...mTeile.map(
-              ([l, v]) => [l, <span className={v < 0 ? "ui-gut" : undefined}>{eur(v)}</span>] as [string, JSX.Element],
+              ([l, v]) =>
+                [l, <span className={v < 0 ? "ui-gut" : undefined}>{eur(v)}</span>] as [string, React.JSX.Element],
             ),
             [<b>Kosten</b>, <b>{eur(monatssumme((r) => r.kosten))}</b>],
             eigen && [

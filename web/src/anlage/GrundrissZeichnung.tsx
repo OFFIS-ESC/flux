@@ -319,7 +319,7 @@ export function Zeichenflaeche({
   flucht,
   gewaehlt,
 }: {
-  svg: React.RefObject<SVGSVGElement>;
+  svg: React.RefObject<SVGSVGElement | null>;
   sichtfeld: { x: number; y: number; b: number; h: number };
   modus: Modus | null;
   zoom: number;

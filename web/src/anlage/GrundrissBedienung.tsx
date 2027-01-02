@@ -532,7 +532,7 @@ export function AussenflaechenKarte({
   setWahl: React.Dispatch<React.SetStateAction<string | null>>;
   setModus: React.Dispatch<React.SetStateAction<Modus | null>>;
   setZoom: React.Dispatch<React.SetStateAction<number>>;
-  svg: React.RefObject<SVGSVGElement>;
+  svg: React.RefObject<SVGSVGElement | null>;
   ergebnis: PlanErgebnis[];
   name: (id: string) => string;
   fertig: () => void;
