@@ -1,3 +1,10 @@
+## 832
+
+- Heizlast: Auf dem Handy passt die Seite wieder in die Breite. Der Hinweis auf fehlende Angaben ragte über den Rand hinaus
+- Quellen: Die Testabfrage von Klimaanlage und Saugroboter zeigt Einheiten und die üblichen Bezeichnungen
+- Technik: Klimaanlage und Saugroboter sind Gerätebausteine. Neue Geräte können jetzt auch eine Auswahl anbieten, etwa eine Betriebsart, in Kachel, Regeln und Home Assistant
+- Technik: Bei jedem Beitrag prüft GitHub jede Seite und die wichtigsten Abläufe im Browser
+
 ## 831
 
 - Geräte mit verknüpfter Strommessung: Ein LED-Streifen mit WLED steht jetzt auch in der Verbraucherliste, wenn eine andere Quelle seinen Strom misst. In v830 fehlte er dort
@@ -68,14 +75,4 @@
 - Zähler stehen jetzt auf den Tarifseiten: „Stromtarif & Zähler“, „Wassertarif & Zähler“ und „Brennstofftarif & Zähler“. Die Seite „Zähler“ entfällt
 - Zähler: Verwaltet wird der Zähler am Hausanschluss selbst, einmal je Art, statt ein Eintrag je Quelle. Beim Eintragen kreuzt du an, welche Quellen ihn ablesen. Nur bei ihnen rechnet FLUX den Tausch heraus, ein Gerät mit eigener Messung bleibt unberührt. Frühere Einträge ziehen mit um
 - Elektroauto-Kachel: Kennt evcc den Ladestand nicht, zeigt sie wie die Seite „Elektroauto“ den Wert des Fahrzeugs statt 0 %. Dazu kommen Ladeziel, „Fertig in“ und „Fertig um“, ohne Ladung die Reichweite
-
-## 822
-
-- Saugroboter von Dreame und Mova (neu): Quelle „Saugroboter (Dreame/Mova)“ je Gerät, mehrere Roboter an einem Konto. Im Menü erscheint dann die Seite „Saugroboter“
-- Saugroboter: Räume im Grundriss antippen, Saugen, Wischen oder beides wählen, starten. Liegen die Räume in zwei Geschossen, teilt FLUX sie auf die Roboter auf
-- Saugroboter: FLUX legt die Karte jedes Roboters auf den Grundriss und schlägt vor, welcher Abschnitt welcher Raum ist. Sperrzonen, Wischverbote, virtuelle Wände und Teppiche stehen im Grundriss und lassen sich dort ändern
-- Saugroboter: Wochenplan, den FLUX selbst führt. Termine am Rechner ziehen, am Handy antippen, einzelne Tage aussetzen
-- Saugroboter: Reinigungsaufträge als Kachel auf der Gesamtansicht und als Aktion in Automatisierungsregeln, zum Beispiel für einen Taster
-- Saugroboter: Statistik mit gesaugter und gewischter Fläche, Fahrten, Räumen und Verschleiß
-- Demo: Das Beispielhaus hat jetzt Räume, einen Grundriss und zwei Saugroboter
 
